@@ -12,10 +12,13 @@ It is under construction. The safety rules, database and dataset import come fir
 
 ## Run it
 
-You need Node.js 22 or later.
+You need Node.js 22 or later and a Postgres database.
 
 ```bash
 npm install
+cp .env.example .env.local   # then set DATABASE_URL to your database
+npm run db:migrate           # create the tables
+npm run db:seed              # load 120 restaurants and 3,000 dishes
 npm run dev
 ```
 
@@ -26,3 +29,5 @@ npm run lint
 npm run typecheck
 npm test
 ```
+
+The tests use an in-memory Postgres, so they need no database of their own.
