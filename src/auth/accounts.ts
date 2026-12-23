@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { anyCase } from "@/any-case";
 import type { Database } from "@/db/client";
 import { users } from "@/db/schema";
 import { CITIES, DIETS } from "@/domain";
@@ -11,15 +12,8 @@ import type { User } from "./tokens";
 
 const MAX_KM_FROM_CENTRE = 50;
 
-const city = z.preprocess(
-  (value) =>
-    CITIES.find((name) => typeof value === "string" && name.toLowerCase() === value.trim().toLowerCase()) ??
-    value,
-  z.enum(CITIES),
-);
-
 const preferences = {
-  city,
+  city: anyCase(CITIES),
   diet: z.enum(DIETS),
   allergens: z.array(z.string().max(40)).max(20).default([]).transform(normaliseAllergens),
   budget: z.number().int().positive().max(100_000).nullish().transform((value) => value ?? null),
