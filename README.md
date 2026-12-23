@@ -8,7 +8,7 @@ The project has three parts:
 - **MCP server**: the same ordering actions as tools for any MCP-capable assistant
 - **Genie**: a web chat that orders food through those tools
 
-The commerce API and the MCP server work. The Genie web chat comes next.
+The commerce API and the MCP server are live at https://twiggy-genie-nu-drab.vercel.app, with MCP at `/mcp`. To use the live site in the commands below, replace `http://localhost:3000` with that address. The Genie web chat comes next.
 
 ## Run it
 
