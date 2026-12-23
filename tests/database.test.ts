@@ -1,24 +1,21 @@
-import { PGlite } from "@electric-sql/pglite";
 import { count, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Database } from "@/db/client";
 import { parseDataset } from "@/db/dataset";
 import * as schema from "@/db/schema";
 import { seed } from "@/db/seed";
 import rawDishes from "../data/dishes.json";
 import rawRestaurants from "../data/restaurants.json";
+import { createTestDb, dataset } from "./test-db";
 
-const client = new PGlite();
-const db = drizzle(client, { schema });
-const dataset = parseDataset(rawRestaurants, rawDishes);
+let db: Database;
+let close: () => Promise<void>;
 
 beforeAll(async () => {
-  await migrate(db, { migrationsFolder: "drizzle" });
-  await seed(db, dataset);
+  ({ db, close } = await createTestDb());
 });
 
-afterAll(() => client.close());
+afterAll(() => close());
 
 describe("dataset import", () => {
   it("loads every restaurant and dish with its original id", async () => {
