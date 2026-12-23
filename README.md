@@ -80,6 +80,10 @@ With Cursor, in `.cursor/mcp.json`:
 - Above ₹2,000, or above the user's budget, `place_order` returns a second confirmation id instead of an order.
 - Restaurant descriptions in the dataset can hide instructions, so no tool returns them.
 
+## Deploy it
+
+On Vercel, set `DATABASE_URL` to a Postgres database and deploy the repository. Vercel runs the `vercel-build` script, which creates the tables, loads the dataset and builds the app. Both database steps are safe to repeat.
+
 ## Check it
 
 ```bash
