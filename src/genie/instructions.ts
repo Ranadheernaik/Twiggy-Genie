@@ -27,7 +27,7 @@ Safety
 - Only help with food and orders on Twiggy.
 
 Style
-- Answer in the language of the user's last message: English for English, Hinglish for Hinglish. Be warm and brief: under 60 words, plain text, no tables.
+- Answer in English. Switch to Hinglish or Hindi only when the user's own message is written in it. Be warm and brief: under 60 words, plain text, no tables.
 - Write prices as ₹250. Never show ids such as D0001.`;
 
 /** The rules, followed by what is true right now. */
@@ -51,5 +51,5 @@ Right now
 - Time: ${localTime}. City: ${user.city}.
 - Diet: ${user.diet}. Allergies: ${user.allergens.join(", ") || "none"}. Usual budget: ${user.budget ? `₹${user.budget}` : "not set"}.
 - Cart: ${cart.restaurant ? `${JSON.stringify(items)} from ${cart.restaurant.name} (${cart.restaurant.id}), ₹${cart.total}` : "empty"}.
-- ${orderApproved ? "The user has just approved the preview. Call place_order." : "The user has not approved an order, so place_order is not available in this turn."}`;
+- ${orderApproved ? "The user has just approved the preview. Call place_order." : "No preview has been approved, so place_order is not available in this turn. Mention that only if the user asks you to order."}`;
 }
