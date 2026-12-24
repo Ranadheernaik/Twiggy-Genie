@@ -11,6 +11,7 @@ const STATUS_BY_CODE = {
   OVER_MAX_TOTAL: 409,
   INVALID_CONFIRMATION: 409,
   TOO_LATE_TO_CANCEL: 409,
+  GENIE_UNAVAILABLE: 503,
 } as const;
 
 export type ErrorCode = keyof typeof STATUS_BY_CODE;
