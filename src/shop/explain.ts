@@ -5,9 +5,9 @@ import { uncheckableAllergens } from "@/rules/dish";
 export function explainProblem(problem: DishProblem): string {
   switch (problem.code) {
     case "ALLERGEN":
-      return `It contains ${problem.allergens.join(" and ")}, which this user is allergic to.`;
+      return `It contains ${problem.allergens.join(" and ")}, which is on the allergy list.`;
     case "DIET":
-      return `It does not fit this user's ${problem.diet} diet.`;
+      return `It does not fit a ${problem.diet} diet.`;
     case "RESTAURANT_CLOSED":
       return "The restaurant is closed.";
   }

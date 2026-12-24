@@ -29,6 +29,15 @@ const transport = new DefaultChatTransport<UIMessage>({
 const toolParts = (message: UIMessage) =>
   message.parts.filter((part): part is DynamicToolUIPart => part.type === "dynamic-tool");
 
+/** A failure before the answer starts arrives as our API's JSON, and a later one as plain text. */
+function chatErrorText({ message }: Error): string {
+  try {
+    return JSON.parse(message).error.message;
+  } catch {
+    return message.startsWith("Genie") ? message : "Genie could not answer. Please try again.";
+  }
+}
+
 export function Genie(props: { profile: Profile; history: UIMessage[]; cart: CartView }) {
   const { messages, sendMessage, setMessages, status, error, clearError } = useChat({
     messages: props.history,
@@ -55,7 +64,7 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Car
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
-  }, [messages]);
+  }, [messages, status]); // the answer buttons appear when the status changes
 
   function say(message: string) {
     if (busy || !message.trim()) return;
@@ -110,7 +119,7 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Car
           {status === "submitted" && <p className="muted">Genie is thinking…</p>}
           {error && (
             <p className="error" role="alert">
-              {error.message.startsWith("Genie") ? error.message : "Genie could not answer. Please try again."}
+              {chatErrorText(error)}
             </p>
           )}
           <div ref={end} />

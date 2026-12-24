@@ -98,10 +98,10 @@ describe("menu", () => {
     expect(dishes.find(({ id }) => id === "D0001")).toMatchObject({ canOrder: true, reasons: [] });
     expect(dishes.find(({ id }) => id === "D0002")).toMatchObject({
       canOrder: false,
-      reasons: ["It does not fit this user's veg diet."],
+      reasons: ["It does not fit a veg diet."],
     });
     expect(dishes.find(({ id }) => id === "D0003")?.reasons).toEqual([
-      "It contains gluten, which this user is allergic to.",
+      "It contains gluten, which is on the allergy list.",
     ]);
   });
 
