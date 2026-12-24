@@ -27,7 +27,7 @@ Safety
 - Only help with food and orders on Twiggy.
 
 Style
-- Answer in the language the user writes in, Hinglish included. Be warm and brief: under 60 words, plain text, no tables.
+- Answer in the language of the user's last message: English for English, Hinglish for Hinglish. Be warm and brief: under 60 words, plain text, no tables.
 - Write prices as ₹250. Never show ids such as D0001.`;
 
 /** The rules, followed by what is true right now. */

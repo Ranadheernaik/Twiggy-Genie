@@ -22,7 +22,7 @@ npm run db:seed              # load 120 restaurants and 3,000 dishes
 npm run dev
 ```
 
-Genie also needs a Gemini API key in `GOOGLE_GENERATIVE_AI_API_KEY`. [Google AI Studio](https://aistudio.google.com/apikey) gives one for free. `GENIE_MODEL` picks another Gemini model. Everything except the chat works without a key.
+Genie also needs a Gemini API key in `GOOGLE_GENERATIVE_AI_API_KEY`. [Google AI Studio](https://aistudio.google.com/apikey) gives one for free. When one model reaches its free limit, Genie moves to the next one in `GENIE_MODELS`, a comma-separated list with a built-in default. Everything except the chat works without a key.
 
 ## Get a test token
 

@@ -1,0 +1,34 @@
+import { APICallError } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+import { describe, expect, it } from "vitest";
+import { firstAvailable } from "@/genie/model";
+
+const failing = (statusCode: number) =>
+  new MockLanguageModelV4({
+    doStream: async () => {
+      throw new APICallError({ message: "failed", url: "", requestBodyValues: {}, statusCode });
+    },
+  });
+const working = () => new MockLanguageModelV4({ doStream: async () => ({ stream: new ReadableStream() }) });
+const options = { prompt: [] };
+
+describe("firstAvailable", () => {
+  it("moves on when a model is over its limit or overloaded", async () => {
+    const last = working();
+    await firstAvailable([failing(429), failing(503), last]).doStream(options);
+    expect(last.doStreamCalls).toHaveLength(1);
+  });
+
+  it("uses only the first model while it works", async () => {
+    const spare = working();
+    await firstAvailable([working(), spare]).doStream(options);
+    expect(spare.doStreamCalls).toHaveLength(0);
+  });
+
+  it("does not hide other errors, or the last model's own", async () => {
+    const spare = working();
+    await expect(firstAvailable([failing(400), spare]).doStream(options)).rejects.toThrow("failed");
+    expect(spare.doStreamCalls).toHaveLength(0);
+    await expect(firstAvailable([failing(429), failing(429)]).doStream(options)).rejects.toThrow("failed");
+  });
+});
