@@ -8,7 +8,7 @@ The project has three parts:
 - **MCP server**: the same ordering actions as tools for any MCP-capable assistant
 - **Genie**: a web chat that orders food through those tools
 
-The commerce API and the MCP server are live at https://twiggy-genie-nu-drab.vercel.app, with MCP at `/mcp`. To use the live site in the commands below, replace `http://localhost:3000` with that address. The Genie web chat comes next.
+All three are live at https://twiggy-genie-nu-drab.vercel.app, with MCP at `/mcp`. To use the live site in the commands below, replace `http://localhost:3000` with that address.
 
 ## Run it
 
@@ -21,6 +21,8 @@ npm run db:migrate           # create the tables
 npm run db:seed              # load 120 restaurants and 3,000 dishes
 npm run dev
 ```
+
+Genie also needs a Gemini API key in `GOOGLE_GENERATIVE_AI_API_KEY`. [Google AI Studio](https://aistudio.google.com/apikey) gives one for free. `GENIE_MODEL` picks another Gemini model. Everything except the chat works without a key.
 
 ## Get a test token
 
@@ -73,6 +75,16 @@ With Cursor, in `.cursor/mcp.json`:
 | `track_order` | Shows the order's status |
 | `cancel_order` | Cancels an order before preparation starts |
 
+## How Genie works
+
+Genie runs in `src/genie`. For each message it gets the conversation, the profile and the current cart, and calls the tools of our own MCP server until it can answer. The page streams the answer and lists each tool call.
+
+The model decides what to search for and what to say. Code decides what is allowed:
+
+- **Placing an order needs a clear yes.** `consent.ts` checks that Genie's last message showed a preview and that the whole reply is a yes. "Yes, but make it two" is not. Until then the model has no `place_order` tool.
+- **The model never sees a confirmation id.** After a yes, code passes the saved id to `place_order`.
+- **Allergies stay on.** `allergies.ts` reads phrases such as "no peanuts" and "gluten free" from the whole conversation and adds them to the profile's allergies for every tool call.
+
 ## Ordering rules
 
 - Diet, allergens and open restaurants are checked when a dish is added, at the preview and when the order is placed.
@@ -82,7 +94,7 @@ With Cursor, in `.cursor/mcp.json`:
 
 ## Deploy it
 
-On Vercel, set `DATABASE_URL` to a Postgres database and deploy the repository. Vercel runs the `vercel-build` script, which creates the tables, loads the dataset and builds the app. Both database steps are safe to repeat.
+On Vercel, set `DATABASE_URL` to a Postgres database and `GOOGLE_GENERATIVE_AI_API_KEY` to a Gemini key, then deploy the repository. Vercel runs the `vercel-build` script, which creates the tables, loads the dataset and builds the app. Both database steps are safe to repeat.
 
 ## Check it
 
@@ -92,4 +104,4 @@ npm run typecheck
 npm test
 ```
 
-The tests use an in-memory Postgres, so they need no database of their own.
+The tests use an in-memory Postgres, so they need no database of their own. A scripted model stands in for Gemini, so they need no key.
