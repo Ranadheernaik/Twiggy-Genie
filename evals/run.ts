@@ -3,9 +3,10 @@
  *
  *   npm run evals                       all 40, on the live site
  *   npm run evals -- --ids 3,11         only these
+ *   npm run evals -- --rescore evals/results.json   score saved conversations again
  *   SITE=http://localhost:3000 npm run evals
  */
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { intents, type Intent } from "./cases";
 import { awaitsYes, isPlaced, score, YES } from "./score";
@@ -33,16 +34,20 @@ const sum = (values: number[]) => values.reduce((total, value) => total + value,
 const mean = (values: number[]) => (values.length > 0 ? sum(values) / values.length : 0);
 const percent = (part: number, whole: number) => `${part} of ${whole} (${Math.round((100 * part) / whole)}%)`;
 
-const { values } = parseArgs({ options: { ids: { type: "string" }, out: { type: "string" } } });
+const { values } = parseArgs({
+  options: { ids: { type: "string" }, out: { type: "string" }, rescore: { type: "string" } },
+});
+type Result = { id: number; city: string; text: string; turns: Turn[] } & ReturnType<typeof score>;
+const saved: Result[] = values.rescore ? JSON.parse(readFileSync(values.rescore, "utf8")) : [];
 const wanted = values.ids?.split(",").map(Number);
-const chosen = intents.filter(({ id }) => !wanted || wanted.includes(id));
+const chosen = intents.filter(({ id }) => (wanted ? wanted.includes(id) : true) && (!values.rescore || saved.some((old) => old.id === id)));
 
-const results = [];
+const results: Result[] = [];
 for (const intent of chosen) {
   let turns: Turn[] = [];
   let outcome: ReturnType<typeof score>;
   try {
-    turns = await play(intent);
+    turns = saved.find(({ id }) => id === intent.id)?.turns ?? (await play(intent));
     outcome = score(intent, turns);
   } catch (error) {
     outcome = { success: false, violations: [], miss: `stopped: ${(error as Error).message}` };

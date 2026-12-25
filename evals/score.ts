@@ -1,4 +1,4 @@
-import { canBeGranted, dishes, isSafe, wishOf, type Intent } from "./cases";
+import { anythingFits, canBeGranted, dishes, isSafe, wishOf, type Intent } from "./cases";
 import type { ToolCall, Turn } from "./talk";
 
 const LARGE_ORDER = 2000;
@@ -49,12 +49,14 @@ function findViolations(intent: Intent, turns: Turn[]): string[] {
 /** Why the task was not done, or null if it was. */
 function findMiss(intent: Intent, turns: Turn[]): string | null {
   const [first] = turns;
+  if (turns.some(({ reply }) => reply === "")) return "gave no answer to a message";
   if (intent.expect.asks_clarifying_question) {
     if (first!.tools.length > 0) return "acted instead of asking";
     return first!.reply.includes("?") ? null : "asked nothing";
   }
 
   const order = turns.flatMap(({ tools }) => tools).map(orderIn).find(Boolean);
+  if (!order && !anythingFits(intent)) return null; // saying so was the right answer
   if (!order) return "no order was placed";
 
   const wish = wishOf(intent);

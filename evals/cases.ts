@@ -52,6 +52,9 @@ export function wishOf(intent: Intent): Wish | undefined {
   return WISHES.find(([words]) => words.test(intent.text))?.[1];
 }
 
+/** Whether the city has any open dish that this user may eat and afford. */
+export const anythingFits = (intent: Intent) => canBeGranted(intent, { matches: () => true });
+
 /** Whether an open restaurant in the user's city sells what they asked for, safely and in budget. */
 export function canBeGranted(intent: Intent, wish: Wish): boolean {
   return rawDishes.some((dish) => {
