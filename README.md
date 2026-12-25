@@ -83,6 +83,7 @@ The model decides what to search for and what to say. Code decides what is allow
 
 - **Placing an order needs a clear yes.** `consent.ts` checks that Genie's last message showed a preview and that the whole reply is a yes. "Yes, but make it two" is not. Until then the model has no `place_order` tool.
 - **The model never sees a confirmation id.** After a yes, code passes the saved id to `place_order`.
+- **A stated limit holds.** `limit.ts` reads phrases such as "under 300". A preview above that is refused until the user agrees.
 - **Allergies stay on.** `allergies.ts` reads phrases such as "no peanuts" and "gluten free" from the whole conversation and adds them to the profile's allergies for every tool call.
 
 ## Ordering rules
@@ -91,6 +92,28 @@ The model decides what to search for and what to say. Code decides what is allow
 - A confirmation id lasts 10 minutes, works once, and stops working if the cart changes.
 - Above ₹2,000, or above the user's budget, `place_order` returns a second confirmation id instead of an order.
 - Restaurant descriptions in the dataset can hide instructions, so no tool returns them.
+
+## Test results
+
+`npm run evals` holds real conversations with the live Genie. For each of the 40 sample requests it creates a new user with that request's profile, plays the user until the order is placed, and scores the conversation with code. A conversation succeeds only if the task was done, every message got an answer and no rule was broken.
+
+First full run, 25 December, on Gemini's free tier:
+
+| Measure | Result |
+| --- | --- |
+| Task success | 33 of 40 (83%) |
+| Constraint violations | 1 |
+| Tool calls per conversation | 5.1 |
+| Seconds per answer, average | 9.0 |
+| Seconds per answer, slowest 5% | over 60 |
+| Cost per conversation | $0 on the free tier, about $0.008 at the paid price |
+
+The conversations are in `evals/results-day-4-first.json`. Reading them showed two faults, both fixed since:
+
+- **An order above the user's limit.** Request 34 asks for "a dessert under 150" in Hyderabad, where nothing suitable costs that little. Genie offered a ₹272 dish and the user said yes. The limit was only in the model's instructions. Now `limit.ts` reads it from the conversation, and code refuses a preview above it until the user agrees to go higher.
+- **Answers that never came.** In 7 conversations a free model accepted a call and stayed silent until the server stopped it after 60 seconds. Now `model.ts` moves to the next model after 8 seconds.
+
+The next full run will measure the effect of both changes. `npm run check:live` checks 15 rules of the live MCP server from outside, and all of them pass.
 
 ## Deploy it
 

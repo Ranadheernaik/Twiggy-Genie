@@ -14,7 +14,9 @@ const isBusy = (error: unknown) =>
 type StreamOptions = Parameters<Model["doStream"]>[0];
 
 /** A free model sometimes accepts a call and then never answers. */
-const FIRST_WORD_MS = 12_000;
+const FIRST_WORD_MS = 8_000;
+/** The last model has nobody to pass the call to, so it gets longer. */
+const LAST_CHANCE_MS = 20_000;
 
 const NOT_YET_AN_ANSWER = new Set(["stream-start", "response-metadata", "raw"]);
 
@@ -56,7 +58,7 @@ export function firstAvailable(models: [Model, ...Model[]], limitMs = FIRST_WORD
         current = next;
       }
     }
-    return startAnswer(current, options, limitMs);
+    return startAnswer(current, options, LAST_CHANCE_MS);
   }
 
   const { specificationVersion, provider, modelId, supportedUrls } = first;
