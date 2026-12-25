@@ -1,5 +1,5 @@
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { findUserByToken } from "@/auth/tokens";
+import { findUserByToken, readBearerToken } from "@/auth/tokens";
 import type { Database } from "@/db/client";
 import { createMcpServer } from "./server";
 
@@ -8,7 +8,7 @@ import { createMcpServer } from "./server";
  * and the server built for this request can act only for that user.
  */
 export async function handleMcpRequest(db: Database, request: Request): Promise<Response> {
-  const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
+  const token = readBearerToken(request.headers.get("authorization"));
   const user = token ? await findUserByToken(db, token, "mcp") : null;
   if (!user) {
     return Response.json(

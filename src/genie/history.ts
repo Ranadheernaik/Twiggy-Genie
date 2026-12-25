@@ -26,6 +26,10 @@ export async function saveMessage(
   return { id: row!.id, ...message };
 }
 
+export async function deleteMessage(db: Database, id: string): Promise<void> {
+  await db.delete(chatMessages).where(eq(chatMessages.id, id));
+}
+
 export async function clearHistory(db: Database, userId: string): Promise<void> {
   await db.delete(chatMessages).where(eq(chatMessages.userId, userId));
 }

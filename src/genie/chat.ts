@@ -8,8 +8,10 @@ import {
 import type { User } from "@/auth/tokens";
 import type { Database } from "@/db/client";
 import { runGenie } from "./agent";
-import { loadHistory, saveMessage } from "./history";
+import { deleteMessage, loadHistory, saveMessage } from "./history";
 import { ToolRefusal } from "./tools";
+
+export type AnswerUsage = { inputTokens: number; outputTokens: number };
 
 /** What the person sees when a step fails. Unexpected details stay in the server log. */
 export function describeFailure(error: unknown): string {
@@ -31,16 +33,26 @@ export async function answerInChat(options: {
 }): Promise<Response> {
   const { db, user, model, text } = options;
   const history = await loadHistory(db, user.id);
-  history.push(await saveMessage(db, user.id, { role: "user", parts: [{ type: "text", text }] }));
+  const question = await saveMessage(db, user.id, { role: "user", parts: [{ type: "text", text }] });
+  history.push(question);
 
   const result = await runGenie({ db, user, model, history });
   return createUIMessageStreamResponse({
     stream: toUIMessageStream({
       stream: result.stream,
       onError: describeFailure,
-      onEnd: async ({ responseMessage }) => {
-        if (responseMessage.parts.length === 0) return;
-        await saveMessage(db, user.id, { role: "assistant", parts: responseMessage.parts });
+      // Sent with the answer, so that the evals can report its cost.
+      messageMetadata: ({ part }): AnswerUsage | undefined =>
+        part.type === "finish"
+          ? {
+              inputTokens: part.totalUsage.inputTokens ?? 0,
+              outputTokens: part.totalUsage.outputTokens ?? 0,
+            }
+          : undefined,
+      onEnd: async ({ responseMessage: { parts } }) => {
+        // Without an answer, forget the question too. A "yes" sent again must still follow the preview.
+        if (parts.every(({ type }) => type === "step-start")) await deleteMessage(db, question.id);
+        else await saveMessage(db, user.id, { role: "assistant", parts });
       },
     }),
   });

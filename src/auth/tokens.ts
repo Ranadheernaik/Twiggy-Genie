@@ -46,3 +46,8 @@ export async function findUserByToken(
 export async function revokeToken(db: Database, token: string): Promise<void> {
   await db.delete(accessTokens).where(eq(accessTokens.tokenHash, hashToken(token)));
 }
+
+/** The token in "Authorization: Bearer <token>", if there is one. */
+export function readBearerToken(header: string | null): string | undefined {
+  return header?.match(/^Bearer (\S+)$/i)?.[1];
+}

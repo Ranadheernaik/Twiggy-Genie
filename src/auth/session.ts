@@ -1,7 +1,7 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { getDb } from "@/db/client";
 import { AppError } from "@/errors";
-import { findUserByToken, issueToken, revokeToken, TOKEN_LIFETIME_SECONDS, type User } from "./tokens";
+import { findUserByToken, issueToken, readBearerToken, revokeToken, TOKEN_LIFETIME_SECONDS, type User } from "./tokens";
 
 const COOKIE_NAME = "twiggy_session";
 
@@ -23,7 +23,10 @@ export async function endSession(): Promise<void> {
   jar.delete(COOKIE_NAME);
 }
 
+/** The web page sends a cookie. A script can send an MCP token instead, for the same account. */
 export async function currentUser(): Promise<User | null> {
+  const bearer = readBearerToken((await headers()).get("authorization"));
+  if (bearer) return findUserByToken(getDb(), bearer, "mcp");
   const token = (await cookies()).get(COOKIE_NAME)?.value;
   return token ? findUserByToken(getDb(), token, "session") : null;
 }

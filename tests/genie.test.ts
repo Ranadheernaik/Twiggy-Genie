@@ -150,6 +150,20 @@ describe("the conversation", () => {
     expect(prompt).toContain(`\\"dish_id\\":\\"${dish.id}\\"`);
   });
 
+  it("forgets a message that got no answer, so that sending the yes again works", async () => {
+    const user = await createUser(db);
+    await say(user, "this one", { tool: "add_to_cart", input: { dish_id: dish.id } }, { tool: "preview_order" }, "Ok?");
+    const broken = new MockLanguageModelV4({
+      doStream: async () => {
+        throw new Error("down");
+      },
+    });
+    await (await answerInChat({ db, user, model: broken, text: "yes" })).text();
+    expect((await loadHistory(db, user.id)).at(-1)?.role).toBe("assistant");
+    await say(user, "yes", { tool: "place_order" }, "Ordered.");
+    expect(await ordersOf(user)).toHaveLength(1);
+  });
+
   it("starts again after the history is cleared, and stays private to each user", async () => {
     const [user, other] = [await createUser(db), await createUser(db)];
     await say(user, "hello", "Hi!");
