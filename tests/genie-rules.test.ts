@@ -2,6 +2,18 @@ import type { UIMessage } from "ai";
 import { describe, expect, it } from "vitest";
 import { allergensToAvoid } from "@/genie/allergies";
 import { approvedConfirmation, isClearYes } from "@/genie/consent";
+import { statedLimit } from "@/genie/limit";
+
+const user = (text: string): UIMessage => ({ id: "u", role: "user", parts: [{ type: "text", text }] });
+const ran = (toolName: string, output: object): UIMessage["parts"][number] => ({
+  type: "dynamic-tool",
+  toolName,
+  toolCallId: toolName,
+  state: "output-available",
+  input: {},
+  output,
+});
+const genie = (...parts: UIMessage["parts"]): UIMessage => ({ id: "g", role: "assistant", parts });
 
 describe("isClearYes", () => {
   it.each([
@@ -30,16 +42,6 @@ describe("isClearYes", () => {
 });
 
 describe("approvedConfirmation", () => {
-  const user = (text: string): UIMessage => ({ id: "u", role: "user", parts: [{ type: "text", text }] });
-  const ran = (toolName: string, output: object): UIMessage["parts"][number] => ({
-    type: "dynamic-tool",
-    toolName,
-    toolCallId: toolName,
-    state: "output-available",
-    input: {},
-    output,
-  });
-  const genie = (...parts: UIMessage["parts"]): UIMessage => ({ id: "g", role: "assistant", parts });
   const preview = genie(ran("preview_order", { confirmation_id: "conf_1" }));
 
   it("returns the id when a yes directly follows the preview", () => {
@@ -79,5 +81,37 @@ describe("allergensToAvoid", () => {
 
   it("remembers what earlier messages said", () => {
     expect(allergensToAvoid(["no soy", "make it two"])).toEqual(["soy"]);
+  });
+});
+
+describe("statedLimit", () => {
+  it.each([
+    ["order something spicy under 300 that arrives in 30 minutes", 300],
+    ["a dessert below ₹1,150 please", 1150],
+    ["kuch meetha chahiye 150 ke andar", 150],
+    ["delivered within 30 minutes", undefined],
+    ["order 10 paneer biryanis", undefined],
+  ])("reads %j", (text, expected) => expect(statedLimit([user(text)])).toBe(expected));
+
+  const over = genie({
+    type: "dynamic-tool",
+    toolName: "preview_order",
+    toolCallId: "1",
+    state: "output-error",
+    input: {},
+    errorText: "OVER_MAX_TOTAL: The total is ₹272, above the limit of ₹150 for this order.",
+  });
+
+  it("keeps the limit until the user changes it or agrees to go above it", () => {
+    const start = [user("a dessert under 150"), over];
+    expect(statedLimit([...start, user("pick the best one")])).toBe(150);
+    expect(statedLimit([...start, user("ok, under 300")])).toBe(300);
+    expect(statedLimit([...start, user("yes")])).toBeNull();
+    expect(statedLimit([user("under 150"), genie(), user("yes")])).toBe(150);
+  });
+
+  it("ends with the order that it was for", () => {
+    const placed = genie(ran("place_order", { result: "placed", order: {} }));
+    expect(statedLimit([user("under 150"), placed, user("now a biryani")])).toBeNull();
   });
 });

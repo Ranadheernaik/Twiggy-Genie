@@ -20,12 +20,13 @@ function hideConfirmationId(output: unknown) {
  * are joined in memory, because both run in this process.
  *
  * `place_order` exists only when `approvedId` is set, and takes no input: this code, not
- * the model, supplies the id that the user approved.
+ * the model, supplies the id that the user approved. In the same way, a limit found by code
+ * replaces whatever limit the model passes to `preview_order`.
  */
 export async function connectTools(
   db: Database,
   user: User,
-  approvedId: string | null,
+  { approvedId, limit }: { approvedId: string | null; limit: number | null | undefined },
 ): Promise<ToolSet> {
   const [clientEnd, serverEnd] = InMemoryTransport.createLinkedPair();
   await createMcpServer(db, user).connect(serverEnd);
@@ -46,7 +47,11 @@ export async function connectTools(
     tools[name] = dynamicTool({
       description,
       inputSchema: jsonSchema(inputSchema as JSONSchema7),
-      execute: (input) => call(name, input as Record<string, unknown>),
+      execute: (input) => {
+        const args = input as Record<string, unknown>;
+        const knowsLimit = name === "preview_order" && limit !== undefined;
+        return call(name, knowsLimit ? { ...args, max_total: limit ?? undefined } : args);
+      },
       toModelOutput: ({ output }) => ({
         type: "text",
         value: JSON.stringify(hideConfirmationId(output)),

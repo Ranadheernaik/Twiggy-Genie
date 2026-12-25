@@ -20,21 +20,24 @@ const IDEAS = [
 const transport = new DefaultChatTransport<UIMessage>({
   api: "/api/chat",
   prepareSendMessagesRequest: ({ messages }) => ({
-    body: {
-      text: messages.at(-1)?.parts.map((part) => (part.type === "text" ? part.text : "")).join(""),
-    },
+    body: { text: textOf(messages.at(-1)!) },
   }),
 });
 
+const textOf = (message: UIMessage) =>
+  message.parts.map((part) => (part.type === "text" ? part.text : "")).join("").trim();
+
 const toolParts = (message: UIMessage) =>
   message.parts.filter((part): part is DynamicToolUIPart => part.type === "dynamic-tool");
+
+const NO_ANSWER = "Genie could not finish that answer. Please try again.";
 
 /** A failure before the answer starts arrives as our API's JSON, and a later one as plain text. */
 function chatErrorText({ message }: Error): string {
   try {
     return JSON.parse(message).error.message;
   } catch {
-    return message.startsWith("Genie") ? message : "Genie could not answer. Please try again.";
+    return message.startsWith("Genie") ? message : NO_ANSWER;
   }
 }
 
@@ -55,6 +58,7 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Car
 
   // Each finished tool call may have changed the cart.
   const lastMessage = messages.at(-1);
+  const wasCutShort = !busy && lastMessage !== undefined && textOf(lastMessage) === "";
   const finishedTools = lastMessage
     ? toolParts(lastMessage).filter(({ state }) => state === "output-available").length
     : 0;
@@ -117,9 +121,9 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Car
             />
           ))}
           {status === "submitted" && <p className="muted">Genie is thinking…</p>}
-          {error && (
+          {(error || wasCutShort) && (
             <p className="error" role="alert">
-              {chatErrorText(error)}
+              {error ? chatErrorText(error) : NO_ANSWER}
             </p>
           )}
           <div ref={end} />
@@ -151,7 +155,7 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Car
 
 function Message({ message, onAnswer }: { message: UIMessage; onAnswer?: (text: string) => void }) {
   const steps = toolParts(message);
-  const text = message.parts.map((part) => (part.type === "text" ? part.text : "")).join("").trim();
+  const text = textOf(message);
   // An older preview in the same answer was replaced by the last one.
   const card = steps.findLast(({ toolName }) => toolName === "preview_order" || toolName === "place_order");
   return (

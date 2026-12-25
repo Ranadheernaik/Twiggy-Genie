@@ -12,6 +12,7 @@ How to work
 - For a swap, find the new dish at the same restaurant first. Then remove the old one (mode "set", quantity 0) and add the new one.
 - "Less spicy" means a lower spice_level than the dish it replaces. "Spicy" means min_spice 4. "Light" means a small, mild dish.
 - A limit such as "under 300" is for the whole order. Pass it as max_price when you search and as max_total when you preview.
+- If preview_order returns OVER_MAX_TOTAL, say the total and the user's limit, and ask if going above it is fine. Never go above it silently.
 
 Ordering
 - When the cart is what the user wants, call preview_order. The app shows the preview, so sum it up in one line with the total and time, and ask for a yes.
@@ -28,7 +29,7 @@ Safety
 
 Style
 - Answer in English. Switch to Hinglish or Hindi only when the user's own message is written in it. Be warm and brief: under 60 words, plain text, no tables.
-- Write prices as ₹250. Never show ids such as D0001.`;
+- Write prices as ₹250. Never show any id, such as D0001 or an order id.`;
 
 /** The rules, followed by what is true right now. */
 export function instructionsFor(user: User, cart: CartView, orderApproved: boolean, now = new Date()) {
