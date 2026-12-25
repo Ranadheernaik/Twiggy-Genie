@@ -11,31 +11,62 @@ const DEFAULT_MODELS = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.6-f
 const isBusy = (error: unknown) =>
   APICallError.isInstance(error) && (error.statusCode === 429 || error.statusCode === 503);
 
-/** A model that passes a call on to the next one when the one before is busy. */
-export function firstAvailable(models: [Model, ...Model[]]): Model {
+type StreamOptions = Parameters<Model["doStream"]>[0];
+
+/** A free model sometimes accepts a call and then never answers. */
+const FIRST_WORD_MS = 12_000;
+
+const NOT_YET_AN_ANSWER = new Set(["stream-start", "response-metadata", "raw"]);
+
+/** Starts an answer, and gives up if its first words or tool call take too long. */
+async function startAnswer(model: Model, options: StreamOptions, limitMs: number) {
+  const giveUp = new AbortController();
+  const timer = setTimeout(() => giveUp.abort(), limitMs);
+  const signals = [giveUp.signal, options.abortSignal].filter((signal) => signal !== undefined);
+  try {
+    const answer = await model.doStream({ ...options, abortSignal: AbortSignal.any(signals) });
+    const [preview, stream] = answer.stream.tee();
+    const reader = preview.getReader();
+    let next = await reader.read();
+    while (next.value && NOT_YET_AN_ANSWER.has(next.value.type)) next = await reader.read();
+    void reader.cancel(); // only this copy: the caller reads the other one from the start
+    return { ...answer, stream };
+  } catch (error) {
+    if (giveUp.signal.aborted) throw new SilentModel(`${model.modelId} did not start to answer`);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+class SilentModel extends Error {}
+
+/** A model that passes a call on to the next one when the one before is busy or silent. */
+export function firstAvailable(models: [Model, ...Model[]], limitMs = FIRST_WORD_MS): Model {
   const [first, ...others] = models;
 
-  async function attempt<Result>(call: (model: Model) => PromiseLike<Result>): Promise<Result> {
+  async function doStream(options: StreamOptions) {
     let current = first;
     for (const next of others) {
       try {
-        return await call(current);
+        return await startAnswer(current, options, limitMs);
       } catch (error) {
-        if (!isBusy(error)) throw error;
-        console.warn(`${current.modelId} is busy, trying ${next.modelId}:`, (error as Error).message);
+        if (!isBusy(error) && !(error instanceof SilentModel)) throw error;
+        console.warn(`${current.modelId} failed, trying ${next.modelId}:`, (error as Error).message);
         current = next;
       }
     }
-    return call(current);
+    return startAnswer(current, options, limitMs);
   }
 
+  const { specificationVersion, provider, modelId, supportedUrls } = first;
   return {
-    specificationVersion: first.specificationVersion,
-    provider: first.provider,
-    modelId: first.modelId,
-    supportedUrls: first.supportedUrls,
-    doGenerate: (options) => attempt((model) => model.doGenerate(options)),
-    doStream: (options) => attempt((model) => model.doStream(options)),
+    specificationVersion,
+    provider,
+    modelId,
+    supportedUrls,
+    doGenerate: (options) => first.doGenerate(options), // Genie only streams
+    doStream,
   };
 }
 

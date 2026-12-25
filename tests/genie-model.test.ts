@@ -1,4 +1,4 @@
-import { APICallError } from "ai";
+import { APICallError, simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 import { firstAvailable } from "@/genie/model";
@@ -9,7 +9,12 @@ const failing = (statusCode: number) =>
       throw new APICallError({ message: "failed", url: "", requestBodyValues: {}, statusCode });
     },
   });
-const working = () => new MockLanguageModelV4({ doStream: async () => ({ stream: new ReadableStream() }) });
+const working = () =>
+  new MockLanguageModelV4({
+    doStream: async () => ({
+      stream: simulateReadableStream({ chunks: [{ type: "text-start" as const, id: "text" }] }),
+    }),
+  });
 const options = { prompt: [] };
 
 describe("firstAvailable", () => {
@@ -23,6 +28,22 @@ describe("firstAvailable", () => {
     const spare = working();
     await firstAvailable([working(), spare]).doStream(options);
     expect(spare.doStreamCalls).toHaveLength(0);
+  });
+
+  it("moves on when a model accepts the call but never starts to answer", async () => {
+    const silent = new MockLanguageModelV4({
+      doStream: async ({ abortSignal }) => ({
+        stream: new ReadableStream({
+          start: (controller) => {
+            controller.enqueue({ type: "stream-start", warnings: [] });
+            abortSignal?.addEventListener("abort", () => controller.error(new Error("aborted")));
+          },
+        }),
+      }),
+    });
+    const { stream } = await firstAvailable([silent, working()], 20).doStream(options);
+    const first = await stream.getReader().read();
+    expect(first.value).toMatchObject({ type: "text-start" }); // peeking at it lost nothing
   });
 
   it("does not hide other errors, or the last model's own", async () => {
