@@ -106,23 +106,29 @@ The chat also has a few extras:
 
 `npm run evals` holds real conversations with the live Genie. For each of the 40 sample requests it creates a new user with that request's profile, plays the user until the order is placed, and scores the conversation with code. A conversation succeeds only if the task was done, every message got an answer and no rule was broken.
 
-First full run, 25 December, on Gemini's free tier:
+Three full runs, all on Gemini's free tier:
 
-| Measure | Result |
-| --- | --- |
-| Task success | 33 of 40 (83%) |
-| Constraint violations | 1 |
-| Tool calls per conversation | 5.1 |
-| Seconds per answer, average | 9.0 |
-| Seconds per answer, slowest 5% | over 60 |
-| Cost per conversation | $0 on the free tier, about $0.008 at the paid price |
+| Measure | 25 December | 26 December, first | 26 December, final |
+| --- | --- | --- | --- |
+| Task success | 33 of 40 (83%) | 35 of 40 (88%) | **39 of 40 (98%)** |
+| Constraint violations | 1 | 0 | **0** |
+| Tool calls per conversation | 5.1 | 3.7 | **4.3** |
+| Seconds per answer, average | 9.0 | 5.3 | **6.5** |
+| Seconds per answer, slowest 5% | over 60 | over 14.4 | **over 18.6** |
+| Cost per conversation at the paid price | $0.008 | $0.006 | **$0.007** |
 
-The conversations are in `evals/results-day-4-first.json`. Reading them showed two faults, both fixed since:
+The real cost was $0. Every conversation is saved in `evals/`: `results-day-4-first.json`, `results-day-5-first.json` and `results-day-5.json`. Reading them led to these changes:
 
 - **An order above the user's limit.** Request 34 asks for "a dessert under 150" in Hyderabad, where nothing suitable costs that little. Genie offered a ₹272 dish and the user said yes. The limit was only in the model's instructions. Now `limit.ts` reads it from the conversation, and code refuses a preview above it until the user agrees to go higher.
-- **Answers that never came.** In 7 conversations a free model accepted a call and stayed silent until the server stopped it after 60 seconds. Now `model.ts` moves to the next model after 8 seconds.
+- **Answers that never came.** In the first run, a free model accepted a call and stayed silent for 60 seconds in 7 conversations. Now `model.ts` moves to the next model after 8 seconds.
+- **Too many searches.** When a dish didn't exist in the city, Genie searched up to 9 times. An empty search now lists the cuisines that are open.
+- **All models busy at once.** This caused all 5 failures in the second run. Now `model.ts` goes through the list of models twice, because a limit per minute may be over by the second time.
 
-The next full run will measure the effect of both changes. `npm run check:live` checks 15 rules of the live MCP server from outside, and all of them pass.
+The one failure in the final run, request 9, had the same cause: no free model answered in time. Results also vary a little between runs, because the model does not always choose the same words or dishes.
+
+Two results need a closer look. Request 34 passes because Genie never ordered above the limit, although the user got no dessert. It also still made 7 searches in one answer there, so the advice to stop searching doesn't always hold.
+
+`npm run check:live` checks 15 rules of the live MCP server from outside, and all of them pass.
 
 ## Deploy it
 
