@@ -86,6 +86,15 @@ The model decides what to search for and what to say. Code decides what is allow
 - **A stated limit holds.** `limit.ts` reads phrases such as "under 300". A preview above that is refused until the user agrees.
 - **Allergies stay on.** `allergies.ts` reads phrases such as "no peanuts" and "gluten free" from the whole conversation and adds them to the profile's allergies for every tool call.
 
+The chat also has a few extras:
+
+- **"The usual".** `src/shop/usual.ts` finds the dishes the user ordered most often, and Genie offers them again with a new preview.
+- **Live tracking.** The server pushes each change of an order's status to its card in the chat.
+- **Voice.** In browsers with speech recognition, such as Chrome, the Speak button writes what you say into the message box.
+- **Hinglish.** Genie answers in the language of the message.
+
+[ARCHITECTURE.md](ARCHITECTURE.md) explains how the parts fit together and why.
+
 ## Ordering rules
 
 - Diet, allergens and open restaurants are checked when a dish is added, at the preview and when the order is placed.
