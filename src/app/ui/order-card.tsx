@@ -14,9 +14,7 @@ const STAGES = [
   ["DELIVERED", "Delivered"],
 ] as const;
 
-const REFRESH_MS = 5000;
-
-/** A placed order that keeps itself up to date until it is delivered or cancelled. */
+/** A placed order. The server pushes each change until it is delivered or cancelled. */
 export function OrderCard({ orderId }: { orderId: string }) {
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState("");
@@ -24,11 +22,10 @@ export function OrderCard({ orderId }: { orderId: string }) {
 
   useEffect(() => {
     if (isOver) return;
-    const load = () =>
-      api<Order>(`orders/${orderId}`).then(setOrder, (problem) => setError(errorText(problem)));
-    void load();
-    const timer = setInterval(load, REFRESH_MS);
-    return () => clearInterval(timer);
+    // The browser connects again by itself when the server ends a long connection.
+    const changes = new EventSource(`/api/orders/${orderId}/live`);
+    changes.onmessage = ({ data }) => setOrder(JSON.parse(data));
+    return () => changes.close();
   }, [orderId, isOver]);
 
   async function cancel() {
@@ -40,7 +37,7 @@ export function OrderCard({ orderId }: { orderId: string }) {
     }
   }
 
-  if (!order) return error ? <p className="error">{error}</p> : null;
+  if (!order) return null;
   const reached = STAGES.findIndex(([status]) => status === order.status);
 
   return (
