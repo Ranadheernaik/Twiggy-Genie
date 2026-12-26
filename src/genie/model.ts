@@ -43,22 +43,24 @@ async function startAnswer(model: Model, options: StreamOptions, limitMs: number
 
 class SilentModel extends Error {}
 
-/** A model that passes a call on to the next one when the one before is busy or silent. */
+/**
+ * A model that passes a call on to the next one when the one before is busy or silent.
+ * It goes through the list twice, because a limit per minute may be over by the second time.
+ */
 export function firstAvailable(models: [Model, ...Model[]], limitMs = FIRST_WORD_MS): Model {
-  const [first, ...others] = models;
+  const [first] = models;
+  const turns = [...models, ...models];
 
   async function doStream(options: StreamOptions) {
-    let current = first;
-    for (const next of others) {
+    for (const [index, model] of turns.slice(0, -1).entries()) {
       try {
-        return await startAnswer(current, options, limitMs);
+        return await startAnswer(model, options, limitMs);
       } catch (error) {
         if (!isBusy(error) && !(error instanceof SilentModel)) throw error;
-        console.warn(`${current.modelId} failed, trying ${next.modelId}:`, (error as Error).message);
-        current = next;
+        console.warn(`${model.modelId} failed, trying ${turns[index + 1]!.modelId}:`, (error as Error).message);
       }
     }
-    return startAnswer(current, options, LAST_CHANCE_MS);
+    return startAnswer(turns.at(-1)!, options, LAST_CHANCE_MS);
   }
 
   const { specificationVersion, provider, modelId, supportedUrls } = first;

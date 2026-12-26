@@ -46,6 +46,16 @@ describe("firstAvailable", () => {
     expect(first.value).toMatchObject({ type: "text-start" }); // peeking at it lost nothing
   });
 
+  it("tries the first model again when the others fail too", async () => {
+    let calls = 0;
+    const freeAgain = new MockLanguageModelV4({
+      doStream: async (options) => (++calls === 1 ? failing(429) : working()).doStream(options),
+    });
+    const spare = failing(503);
+    await firstAvailable([freeAgain, spare]).doStream(options);
+    expect([calls, spare.doStreamCalls.length]).toEqual([2, 1]);
+  });
+
   it("does not hide other errors, or the last model's own", async () => {
     const spare = working();
     await expect(firstAvailable([failing(400), spare]).doStream(options)).rejects.toThrow("failed");
