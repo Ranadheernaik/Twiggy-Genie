@@ -8,6 +8,7 @@ import {
 import type { User } from "@/auth/tokens";
 import type { Database } from "@/db/client";
 import { viewCart } from "@/shop/cart";
+import { findUsualOrder } from "@/shop/usual";
 import { allergensToAvoid } from "./allergies";
 import { approvedConfirmation, messageText } from "./consent";
 import { instructionsFor } from "./instructions";
@@ -37,12 +38,13 @@ export async function runGenie(options: {
   const user = withMentionedAllergies(options.user, history);
   const approvedId = approvedConfirmation(history);
   const tools = await connectTools(db, user, { approvedId, limit: statedLimit(history) });
+  const [cart, usual] = await Promise.all([viewCart(db, user), findUsualOrder(db, user.id)]);
   const recent = history.slice(-MESSAGES_FOR_MODEL);
   const firstQuestion = recent.findIndex(({ role }) => role === "user");
 
   return streamText({
     model,
-    instructions: instructionsFor(user, await viewCart(db, user), approvedId !== null),
+    instructions: instructionsFor(user, { cart, usual, orderApproved: approvedId !== null }),
     messages: await convertToModelMessages(recent.slice(firstQuestion), { tools }),
     tools,
     stopWhen: isStepCount(MAX_STEPS),
