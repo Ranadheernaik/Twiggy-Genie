@@ -9,6 +9,7 @@ import { CartPanel } from "./cart-panel";
 import { ProfileDialog } from "./profile-dialog";
 import type { Profile } from "./profile-fields";
 import { ToolCard, ToolStep } from "./tool-step";
+import { VoiceButton } from "./voice-button";
 
 const IDEAS = [
   "Something spicy under ₹300, in 30 minutes",
@@ -142,6 +143,7 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Car
             value={text}
             onChange={(event) => setText(event.target.value)}
           />
+          <VoiceButton onHeard={setText} />
           <button className="primary" disabled={busy || !text.trim()}>
             Send
           </button>
