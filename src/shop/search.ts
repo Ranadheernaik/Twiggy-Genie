@@ -35,6 +35,15 @@ const toWords = (text: string) =>
     word.length > 3 ? word.replace(/s$/, "") : word,
   );
 
+async function cuisinesOpenIn(db: Database, city: User["city"]) {
+  const rows = await db
+    .selectDistinct({ cuisine: restaurants.cuisine })
+    .from(restaurants)
+    .where(and(eq(restaurants.city, city), eq(restaurants.isOpen, true)))
+    .orderBy(restaurants.cuisine);
+  return rows.map(({ cuisine }) => cuisine);
+}
+
 /**
  * Finds restaurants in the user's city with dishes that the user can order.
  * Matching dishes that break a safety rule are never returned, only counted, so that
@@ -87,7 +96,11 @@ export async function searchRestaurants(db: Database, user: User, filters: Searc
     (a, b) => b.row.rating - a.row.rating || a.row.id.localeCompare(b.row.id),
   );
 
+  // After an empty search, the assistant needs to know what it can offer instead.
+  const openCuisines = matches.length === 0 ? await cuisinesOpenIn(db, user.city) : undefined;
+
   return {
+    ...(openCuisines ? { openCuisines } : {}),
     restaurants: matches.slice(0, filters.limit).map((match) => ({
       ...toRestaurantView(match.row),
       matchingDishCount: match.dishes.length,

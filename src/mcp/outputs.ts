@@ -46,6 +46,10 @@ export const searchOutput = z.object({
     .object({ allergen: z.number(), diet: z.number(), closed: z.number() })
     .describe("Matching dishes left out because this user can't order them"),
   warnings: z.array(z.string()),
+  open_cuisines: z
+    .array(z.enum(CUISINES))
+    .optional()
+    .describe("Only after an empty search: the cuisines of open restaurants in the user's city"),
 });
 
 export const menuOutput = z.object({
