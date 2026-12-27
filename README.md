@@ -127,7 +127,6 @@ The real cost was $0. Every conversation is saved in `evals/`: `results-day-4-fi
 - **Answers that never came.** In the first run, a free model accepted a call and stayed silent for 60 seconds in 7 conversations. Now `model.ts` moves to the next model after 8 seconds.
 - **Too many searches.** When a dish didn't exist in the city, Genie searched up to 9 times. An empty search now lists the cuisines that are open.
 - **All models busy at once.** This caused all 5 failures in the first run of 26 December. Now `model.ts` goes through the list of models twice, because a limit per minute may be over by the second time.
-
 - **Acting on "something nice".** After Genie learned the weather, it searched at once for this request instead of asking what the user feels like. The start of a run on 27 December showed it. That run was stopped, the instruction was corrected, and the full run in the table followed.
 
 Results vary a little between runs, because the model does not always choose the same words or dishes. Request 9 failed in the third run only because no free model answered in time, and that can happen again.
