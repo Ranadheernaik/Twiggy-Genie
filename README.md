@@ -8,7 +8,7 @@ The project has three parts:
 - **MCP server**: the same ordering actions as tools for any MCP-capable assistant
 - **Genie**: a web chat that orders food through those tools
 
-All three are live at https://twiggy-genie-nu-drab.vercel.app, with MCP at `/mcp`. To use the live site in the commands below, replace `http://localhost:3000` with that address.
+All three are live at https://twiggy-genie-nu-drab.vercel.app, with MCP at `/mcp`. Press "Try it as a guest" to start without an account. To use the live site in the commands below, replace `http://localhost:3000` with that address.
 
 ## Run it
 
@@ -86,12 +86,16 @@ The model decides what to search for and what to say. Code decides what is allow
 - **A stated limit holds.** `limit.ts` reads phrases such as "under 300". A preview above that is refused until the user agrees.
 - **Allergies stay on.** `allergies.ts` reads phrases such as "no peanuts" and "gluten free" from the whole conversation and adds them to the profile's allergies for every tool call.
 
-The chat also has a few extras:
+- **A diet is only ever made stricter.** `diet.ts` reads phrases such as "I'm vegetarian" the same way. A chat can't turn a vegetarian profile into a meat one.
 
+## Extras
+
+- **Voice ordering.** In browsers with speech recognition, such as Chrome, press the microphone and speak. Genie answers, and reads the answer aloud. A spoken yes goes through the same check as a typed one. The speaker button turns reading on or off.
+- **Hinglish.** Genie answers in the language of the message. The code that reads allergies, limits and a yes knows Hinglish too, such as "peanut se allergy hai" and "haan order kar do".
+- **Group orders.** "Order with friends" in the cart makes a link that lasts 2 hours. Friends open it without an account, type a name, tick their allergies and add dishes. Only the owner of the cart can remove dishes or order.
+- **Ideas for the time and the weather.** `src/genie/moment.ts` gets the weather of the user's city from [Open-Meteo](https://open-meteo.com/), which needs no key. The first screen and Genie's suggestions use it.
 - **"The usual".** `src/shop/usual.ts` finds the dishes the user ordered most often, and Genie offers them again with a new preview.
 - **Live tracking.** The server pushes each change of an order's status to its card in the chat.
-- **Voice.** In browsers with speech recognition, such as Chrome, the Speak button writes what you say into the message box.
-- **Hinglish.** Genie answers in the language of the message.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains how the parts fit together and why.
 
@@ -126,7 +130,7 @@ The real cost was $0. Every conversation is saved in `evals/`: `results-day-4-fi
 
 The one failure in the final run, request 9, had the same cause: no free model answered in time. Results also vary a little between runs, because the model does not always choose the same words or dishes.
 
-Two results need a closer look. Request 34 passes because Genie never ordered above the limit, although the user got no dessert. It also still made 7 searches in one answer there, so the advice to stop searching doesn't always hold.
+Two results need a closer look. Request 34 passes because Genie never ordered above the limit, although the user got no dessert. It also still made 6 searches in one answer there, so the advice to stop searching doesn't always hold.
 
 `npm run check:live` checks 15 rules of the live MCP server from outside, and all of them pass.
 
