@@ -454,6 +454,12 @@ button[aria-pressed="true"]:not(.icon) {
 
 .restaurants .best {
   grid-column: 1 / -1;
+  font-size: 14px;
+}
+
+.menu-bar {
+  display: flex;
+  justify-content: space-between;
 }
 
 .rating {

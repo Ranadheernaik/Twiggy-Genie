@@ -53,6 +53,7 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Sha
   const address = useSearchParams();
   const view = (address.get("view") ?? FIRST_VIEW) as View;
   const restaurantId = address.get("restaurantId");
+  const [vegOnly, setVegOnly] = useState(false);
   const canSpeak = useCanSpeak();
   const [readsAloud, setReadsAloud] = useState(false);
   const { messages, sendMessage, setMessages, status, error, clearError } = useChat({
@@ -180,6 +181,8 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Sha
         <div className="restaurant-list" hidden={restaurantId !== null}>
           <RestaurantList
             key={JSON.stringify(props.profile)} // a new city or diet needs a new search
+            vegOnly={vegOnly}
+            onVegOnly={setVegOnly}
             onOpen={(id) => goTo("restaurants", id)}
             onAskGenie={() => goTo("genie")}
           />
@@ -189,6 +192,8 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Sha
             key={restaurantId + JSON.stringify(props.profile)}
             id={restaurantId}
             cart={cart}
+            vegOnly={vegOnly}
+            onVegOnly={setVegOnly}
             onQuantity={setQuantity}
             onNewCart={(dishId) => updateCart("cart", "POST", { dishId, replaceCart: true })}
             onBack={() => goTo("restaurants")}

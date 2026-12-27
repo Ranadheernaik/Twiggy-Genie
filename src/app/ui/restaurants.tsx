@@ -26,11 +26,24 @@ const PICTURES: Record<Cuisine, string> = {
 
 const TYPING_PAUSE_MS = 250;
 
+/** One switch for the list and the menus. Egg counts as not veg, as on Indian menus. */
+type VegFilter = { vegOnly: boolean; onVegOnly: (on: boolean) => void };
+
+const VegOnlyButton = ({ vegOnly, onVegOnly }: VegFilter) => (
+  <button aria-pressed={vegOnly} onClick={() => onVegOnly(!vegOnly)}>
+    <VegMark type="veg" /> Veg only
+  </button>
+);
+
 /** Every open restaurant in the user's city. It uses the same search as Genie, so the same dishes are left out. */
-export function RestaurantList({ onOpen, onAskGenie }: { onOpen: (id: string) => void; onAskGenie: () => void }) {
+export function RestaurantList({
+  vegOnly,
+  onVegOnly,
+  onOpen,
+  onAskGenie,
+}: VegFilter & { onOpen: (id: string) => void; onAskGenie: () => void }) {
   const [query, setQuery] = useState("");
   const [cuisine, setCuisine] = useState<Cuisine | "">("");
-  const [vegOnly, setVegOnly] = useState(false);
   const [results, setResults] = useState<Results>();
   const [problem, setProblem] = useState("");
 
@@ -66,9 +79,7 @@ export function RestaurantList({ onOpen, onAskGenie }: { onOpen: (id: string) =>
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <button aria-pressed={vegOnly} onClick={() => setVegOnly(!vegOnly)}>
-          <VegMark type="veg" /> Veg only
-        </button>
+        <VegOnlyButton vegOnly={vegOnly} onVegOnly={onVegOnly} />
       </div>
 
       <ul className="cuisines" aria-label="Cuisines">
@@ -110,6 +121,10 @@ export function RestaurantList({ onOpen, onAskGenie }: { onOpen: (id: string) =>
                 {restaurant.cuisine}, {"₹".repeat(restaurant.priceBand)}
               </span>
               <span className="muted">{Math.min(...restaurant.dishes.map((dish) => dish.etaMinutes))} min</span>
+              <span className="best">
+                {restaurant.matchingDishCount} {vegOnly && "veg "}
+                {restaurant.matchingDishCount === 1 ? "dish" : "dishes"}
+              </span>
               <span className="muted best">
                 {[...new Set(restaurant.dishes.map((dish) => dish.name.replace(/ \(.*/, "")))].slice(0, 3).join(", ")}
               </span>
@@ -131,10 +146,12 @@ const Rating = ({ value }: { value: number }) => (
 export function RestaurantMenu({
   id,
   cart,
+  vegOnly,
+  onVegOnly,
   onQuantity,
   onNewCart,
   onBack,
-}: {
+}: VegFilter & {
   id: string;
   cart: SharedCart;
   onQuantity: (dishId: string, quantity: number) => void;
@@ -157,7 +174,12 @@ export function RestaurantMenu({
 
   return (
     <>
-      <button ref={top} onClick={onBack}>← All restaurants</button>
+      <div className="menu-bar">
+        <button ref={top} onClick={onBack}>
+          ← All restaurants
+        </button>
+        <VegOnlyButton vegOnly={vegOnly} onVegOnly={onVegOnly} />
+      </div>
       {problem && (
         <p className="error" role="alert">
           {problem}
@@ -179,7 +201,8 @@ export function RestaurantMenu({
             </div>
           </div>
           <ul className="dishes menu" aria-label="Menu">
-            {[...menu.dishes]
+            {menu.dishes
+              .filter((dish) => !vegOnly || dish.vegType === "veg")
               .sort((a, b) => Number(b.canOrder) - Number(a.canOrder) || b.rating - a.rating)
               .map((dish) => (
                 <li key={dish.id} className={dish.canOrder ? undefined : "unavailable"}>
