@@ -7,6 +7,7 @@ import { MicIcon } from "./icons";
 type Recognition = {
   lang: string;
   onresult: (event: { results: { transcript: string }[][] }) => void;
+  onerror: (event: { error: string }) => void;
   onend: () => void;
   start: () => void;
 };
@@ -27,7 +28,15 @@ export function speak(text: string) {
 export const stopSpeaking = () => window.speechSynthesis?.cancel();
 
 /** Listens to one sentence. A spoken "yes" goes through the same check as a typed one. */
-export function VoiceButton({ onHeard, disabled }: { onHeard: (text: string) => void; disabled: boolean }) {
+export function VoiceButton({
+  onHeard,
+  onProblem,
+  disabled,
+}: {
+  onHeard: (text: string) => void;
+  onProblem: (problem: string) => void;
+  disabled: boolean;
+}) {
   const isSupported = useBrowserHas("webkitSpeechRecognition");
   const [listening, setListening] = useState(false);
   if (!isSupported) return null;
@@ -37,6 +46,12 @@ export function VoiceButton({ onHeard, disabled }: { onHeard: (text: string) => 
     const recognition = new (window as unknown as Required<SpeechWindow>).webkitSpeechRecognition();
     recognition.lang = "en-IN"; // also understands common Hinglish words
     recognition.onresult = ({ results }) => onHeard(results[0]?.[0]?.transcript ?? "");
+    recognition.onerror = ({ error }) =>
+      onProblem(
+        error === "not-allowed"
+          ? "Genie can’t hear you. Allow the microphone for this page in your browser."
+          : "Genie didn’t catch that. Press the microphone and try again.",
+      );
     recognition.onend = () => setListening(false);
     recognition.start();
     setListening(true);

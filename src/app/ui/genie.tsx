@@ -53,6 +53,7 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Sha
   const [cart, setCart] = useState(props.cart);
   const [cartError, setCartError] = useState("");
   const [text, setText] = useState("");
+  const [problem, setProblem] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const busy = status === "submitted" || status === "streaming";
 
@@ -78,6 +79,7 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Sha
   function say(message: string) {
     if (busy || !message.trim()) return;
     clearError();
+    setProblem("");
     void sendMessage({ text: message.trim() });
     setText("");
   }
@@ -109,8 +111,9 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Sha
     try {
       setMessages(await api<UIMessage[]>("chat", "DELETE"));
       clearError();
-    } catch (problem) {
-      setCartError(errorText(problem));
+      setProblem("");
+    } catch (failure) {
+      setProblem(errorText(failure));
     }
   }
 
@@ -171,9 +174,9 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Sha
             />
           ))}
           {status === "submitted" && <p className="muted">Genie is thinking…</p>}
-          {(error || wasCutShort) && (
+          {(problem || error || wasCutShort) && (
             <p className="error" role="alert">
-              {error ? chatErrorText(error) : NO_ANSWER}
+              {problem || (error ? chatErrorText(error) : NO_ANSWER)}
             </p>
           )}
           <div ref={end} />
@@ -192,7 +195,7 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Sha
             value={text}
             onChange={(event) => setText(event.target.value)}
           />
-          <VoiceButton onHeard={sayAloud} disabled={busy} />
+          <VoiceButton onHeard={sayAloud} onProblem={setProblem} disabled={busy} />
           <button className="primary icon" disabled={busy || !text.trim()} aria-label="Send" title="Send">
             <SendIcon />
           </button>
