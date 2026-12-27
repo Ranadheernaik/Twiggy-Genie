@@ -10,6 +10,6 @@ export function GET() {
 export function PUT(request: Request) {
   return respond(async () => {
     const user = await requireUser();
-    return publicProfile(await updateProfile(getDb(), user.id, await readBody(request, profileSchema)));
+    return publicProfile(await updateProfile(getDb(), user, await readBody(request, profileSchema)));
   });
 }

@@ -61,7 +61,15 @@ describe("accounts", () => {
   it("refuses a location outside the chosen city", async () => {
     const user = await createUser(db);
     const profile = profileSchema.parse({ ...asha, location: { lat: 28.6, lng: 77.2 } });
-    await expect(updateProfile(db, user.id, profile)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(updateProfile(db, user, profile)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  });
+
+  it("keeps an exact location until the user moves to another city", async () => {
+    const here = { lat: 12.93, lng: 77.61 };
+    const user = await updateProfile(db, await createUser(db), profileSchema.parse({ ...asha, location: here }));
+    expect(await updateProfile(db, user, profileSchema.parse({ ...asha, diet: "jain" }))).toMatchObject(here);
+    const moved = await updateProfile(db, user, profileSchema.parse({ ...asha, city: "Pune" }));
+    expect(moved.lat).toBeCloseTo(18.52);
   });
 });
 

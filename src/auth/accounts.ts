@@ -14,8 +14,12 @@ const MAX_KM_FROM_CENTRE = 50;
 
 const preferences = {
   city: anyCase(CITIES),
-  diet: z.enum(DIETS),
-  allergens: z.array(z.string().max(40)).max(20).default([]).transform(normaliseAllergens),
+  diet: anyCase(DIETS),
+  allergens: z
+    .array(z.string().max(40))
+    .max(20)
+    .nullish()
+    .transform((list) => normaliseAllergens(list ?? [])),
   budget: z.number().int().positive().max(100_000).nullish().transform((value) => value ?? null),
 };
 
@@ -81,16 +85,18 @@ export async function logIn(
 
 export async function updateProfile(
   db: Database,
-  userId: string,
+  user: User,
   profile: z.output<typeof profileSchema>,
 ): Promise<User> {
-  const [user] = await db
+  // An exact location stays until the user sends a new one or moves to another city.
+  const keepsLocation = !profile.location && profile.city === user.city;
+  const [updated] = await db
     .update(users)
-    .set(toProfileColumns(profile))
-    .where(eq(users.id, userId))
+    .set({ ...toProfileColumns(profile), ...(keepsLocation ? { lat: user.lat, lng: user.lng } : {}) })
+    .where(eq(users.id, user.id))
     .returning();
-  if (!user) throw new AppError("NOT_FOUND", "This account no longer exists.");
-  return user;
+  if (!updated) throw new AppError("NOT_FOUND", "This account no longer exists.");
+  return updated;
 }
 
 /** A fresh user for automated tests. It has no email or password, so nobody can log in as it. */

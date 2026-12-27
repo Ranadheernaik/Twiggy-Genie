@@ -6,7 +6,7 @@ export async function api<Result>(path: string, method = "GET", body?: unknown):
       ? {}
       : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
-  const data = await response.json();
+  const data = await response.json().catch(() => ({})); // a crash or a timeout sends no JSON
   if (!response.ok) throw new Error(data.error?.message ?? "Something went wrong.");
   return data as Result;
 }
