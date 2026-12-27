@@ -1,17 +1,31 @@
 import { getToolName, isToolUIPart, type UIMessage } from "ai";
 import { isClearYes, messageText } from "./consent";
 
-const AMOUNT = String.raw`(?:₹|rs\.?|inr)?\s*(\d[\d,]*)(?!\s*(?:min|minutes|hour|hr|km|%)|\d)`;
-const BEFORE = String.raw`(?:under|below|less than|within|up ?to|at most|not more than|max(?:imum)?(?: of)?)`;
+/** No dish costs less than ₹92, so "max 2 rotis" or "spice under 3" is not about money. */
+const LOWEST_LIMIT = 50;
+
+// "₹1,200", "Rs. 250" or "1.5k", but not "30 minutes", "500 calories" or "150 each".
+const NOT_MONEY = "min|hour|hr|km|%|k?cal|g\\b|gm|gram|people|piece|each|per\\b";
+const AMOUNT = String.raw`(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)(\s?k\b)?(?!\.?\d|\s*(?:${NOT_MONEY})|\s?k\b)`;
+const BEFORE = String.raw`(?:under|below|less than|within|up ?to|at most|(?:not|no) (?:more than|above)|max(?:imum)?(?: of)?|(?:budget|limit)(?: is| of| to)?)`;
+const AFTER = String.raw`(?:rupees|rupaye|rs)?\s*(?:ke andar|ke neeche|ke niche|se neeche|se niche|se kam|tak|max|or less|or under)`;
 // "under ₹300", and the Hinglish "150 ke andar" or "200 se kam".
-const LIMIT = new RegExp(String.raw`\b${BEFORE}\s*${AMOUNT}|${AMOUNT}\s*(?:rupees|rupaye|rs)?\s*(?:ke andar|se kam|tak)\b`, "gi");
+const LIMIT = new RegExp(String.raw`\b${BEFORE}\s*${AMOUNT}|${AMOUNT}\s*${AFTER}\b`, "gi");
 const NO_LIMIT = /\b(?:no (?:price |budget )?limit|any price|price (?:doesn'?t|does not) matter)\b/i;
 
-/** The last limit in a message, in rupees. */
-export function limitIn(text: string): number | null {
-  const match = [...text.matchAll(LIMIT)].at(-1);
-  return match ? Number((match[1] ?? match[2])!.replaceAll(",", "")) : null;
+function lastAmount(text: string, pattern: RegExp): number | null {
+  const amounts = [...text.matchAll(pattern)].map(([, first, firstK, second, secondK]) => {
+    const amount = Number((first ?? second)!.replaceAll(",", ""));
+    return firstK || secondK ? amount * 1000 : amount;
+  });
+  return amounts.findLast((amount) => amount >= LOWEST_LIMIT) ?? null;
 }
+
+/** The last limit in a message, in rupees. */
+export const limitIn = (text: string) => lastAmount(text, LIMIT);
+
+/** Any amount. It counts as a limit only as the answer to "is going above your limit fine?". */
+const amountIn = (text: string) => lastAmount(text, new RegExp(AMOUNT, "gi"));
 
 type Finding = "over limit" | "placed" | null;
 
@@ -44,7 +58,7 @@ export function statedLimit(history: UIMessage[]): number | null | undefined {
     }
     const text = messageText(message);
     if (NO_LIMIT.test(text) || (last === "over limit" && isClearYes(text))) limit = null;
-    limit = limitIn(text) ?? limit;
+    limit = limitIn(text) ?? (last === "over limit" ? amountIn(text) : null) ?? limit;
   }
   return limit;
 }

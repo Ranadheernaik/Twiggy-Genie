@@ -1,20 +1,31 @@
 import { ALLERGENS, type Allergen } from "@/domain";
 
-/** Everyday words for each allergen. "nuts" is unclear, so it means both kinds of nut. */
+/** Everyday English and Hindi words for each allergen. "nuts" is unclear, so it means both kinds. */
 const ALIASES: Record<string, Allergen[]> = {
   nut: ["peanut", "tree_nut"],
   groundnut: ["peanut"],
+  mungfali: ["peanut"],
+  moongfali: ["peanut"],
   cashew: ["tree_nut"],
   almond: ["tree_nut"],
   walnut: ["tree_nut"],
   pistachio: ["tree_nut"],
+  kaju: ["tree_nut"],
+  badam: ["tree_nut"],
+  akhrot: ["tree_nut"],
+  pista: ["tree_nut"],
   milk: ["dairy"],
   lactose: ["dairy"],
+  doodh: ["dairy"],
+  anda: ["egg"],
+  ande: ["egg"],
   wheat: ["gluten"],
   soya: ["soy"],
   prawn: ["shellfish"],
   shrimp: ["shellfish"],
   crab: ["shellfish"],
+  lobster: ["shellfish"],
+  jhinga: ["shellfish"],
 };
 
 export function isKnownAllergen(value: string): value is Allergen {

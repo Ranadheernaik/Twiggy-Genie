@@ -2,6 +2,7 @@ import type { UIMessage } from "ai";
 import { describe, expect, it } from "vitest";
 import { allergensToAvoid } from "@/genie/allergies";
 import { approvedConfirmation, isClearYes } from "@/genie/consent";
+import { strictestDiet } from "@/genie/diet";
 import { statedLimit } from "@/genie/limit";
 
 const user = (text: string): UIMessage => ({ id: "u", role: "user", parts: [{ type: "text", text }] });
@@ -24,7 +25,9 @@ describe("isClearYes", () => {
     "ok place the order",
     "Confirm order",
     "haan ji, kar do",
-    "हाँ",
+    "haan bhai, order kar do",
+    "yes, order",
+    "हाँ, कर दो",
   ])("accepts %j", (text) => expect(isClearYes(text)).toBe(true));
 
   it.each([
@@ -36,6 +39,9 @@ describe("isClearYes", () => {
     "yes, and add a lassi",
     "yesterday",
     "is it okay for a jain",
+    "order mat karo",
+    "haan nahi",
+    "ha ha",
     "please",
     "",
   ])("refuses %j", (text) => expect(isClearYes(text)).toBe(false));
@@ -74,6 +80,11 @@ describe("allergensToAvoid", () => {
     ["dinner without dairy under 350", ["dairy"]],
     ["I have a nut allergy", ["peanut", "tree_nut"]],
     ["I can’t eat eggs or tree nuts", ["egg", "tree_nut"]],
+    ["no onion, no milk", ["dairy"]],
+    ["I don't eat eggs", ["egg"]],
+    ["peanut and soy allergy", ["peanut", "soy"]],
+    ["mujhe moongfali se allergy hai", ["peanut"]],
+    ["bina doodh ke kuch", ["dairy"]],
     ["egg fried rice please", []],
     ["no thanks, a milk shake", []],
     ["I am not allergic to soy", []],
@@ -84,11 +95,28 @@ describe("allergensToAvoid", () => {
   });
 });
 
+describe("strictestDiet", () => {
+  it.each([
+    ["nonveg", "I am vegetarian today", "veg"],
+    ["veg", "we're Jain", "jain"],
+    ["jain", "I'm vegetarian", "jain"],
+    ["nonveg", "veg biryani please", "nonveg"],
+    ["nonveg", "I am not vegetarian", "nonveg"],
+  ] as const)("a %s profile and %j give %s", (profile, text, expected) =>
+    expect(strictestDiet(profile, [text])).toBe(expected),
+  );
+});
+
 describe("statedLimit", () => {
   it.each([
     ["order something spicy under 300 that arrives in 30 minutes", 300],
     ["a dessert below ₹1,150 please", 1150],
     ["kuch meetha chahiye 150 ke andar", 150],
+    ["my budget is 1.5k", 1500],
+    ["300 rupees max", 300],
+    ["max 2 rotis", undefined],
+    ["two dosas under 150 each", undefined],
+    ["something under 500 calories", undefined],
     ["delivered within 30 minutes", undefined],
     ["order 10 paneer biryanis", undefined],
   ])("reads %j", (text, expected) => expect(statedLimit([user(text)])).toBe(expected));
@@ -106,6 +134,7 @@ describe("statedLimit", () => {
     const start = [user("a dessert under 150"), over];
     expect(statedLimit([...start, user("pick the best one")])).toBe(150);
     expect(statedLimit([...start, user("ok, under 300")])).toBe(300);
+    expect(statedLimit([...start, user("300 is fine")])).toBe(300);
     expect(statedLimit([...start, user("yes")])).toBeNull();
     expect(statedLimit([user("under 150"), genie(), user("yes")])).toBe(150);
   });
