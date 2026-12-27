@@ -90,7 +90,7 @@ The model decides what to search for and what to say. Code decides what is allow
 
 ## Extras
 
-- **Restaurants and menus.** The Restaurants tab lists the open restaurants in the user's city, with search, cuisines and menus. It uses the same REST API and rules as Genie: a dish that breaks the user's diet or allergies says why and has no Add button. "Review order" goes to Genie, so every order still needs a preview and a yes.
+- **Restaurants and menus.** The Restaurants tab lists the open restaurants in the user's city, with search, cuisines and menus. The search finds a dish while its name is still being typed, and goes on inside the menu. The tab uses the same REST API and rules as Genie: a dish that breaks the user's diet or allergies says why and has no Add button. "Review order" goes to Genie, so every order still needs a preview and a yes.
 - **Voice ordering.** In browsers with speech recognition, such as Chrome, press the microphone and speak. Genie answers, and reads the answer aloud. A spoken yes goes through the same check as a typed one. The speaker button turns reading on or off.
 - **Hinglish.** Genie answers in the language of the message. The code that reads allergies, limits and a yes knows Hinglish too, such as "peanut se allergy hai" and "haan order kar do".
 - **Group orders.** "Order with friends" in the cart makes a link that lasts 2 hours. Friends open it without an account, type a name, tick their allergies and add dishes. Only the owner of the cart can remove dishes or order.

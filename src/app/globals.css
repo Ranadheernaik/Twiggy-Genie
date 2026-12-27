@@ -338,6 +338,7 @@ dialog::backdrop {
 
 /* The restaurants */
 
+/* A hidden tab stays hidden, whatever display its class sets. */
 [hidden] {
   display: none !important;
 }
@@ -364,14 +365,29 @@ dialog::backdrop {
 }
 
 .browse {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
   padding: 24px max(20px, calc((100% - 960px) / 2));
   overflow-y: auto;
+}
+
+.browse > * {
+  flex: none;
+}
+
+.browse > button {
+  align-self: flex-start;
 }
 
 .restaurant-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 20px;
+}
+
+.phone-only {
+  display: none;
 }
 
 .filters,
@@ -399,13 +415,20 @@ button[aria-pressed="true"]:not(.icon) {
 }
 
 .cuisines {
+  gap: 8px;
   overflow-x: auto;
+}
+
+.cuisines li {
+  flex: 1 0 auto;
 }
 
 .cuisines button {
   display: grid;
+  width: 100%;
   justify-items: center;
-  min-width: 96px;
+  min-width: 84px;
+  padding: 8px 10px;
   border-radius: var(--radius);
   font-size: 14px;
   white-space: nowrap;
@@ -457,9 +480,9 @@ button[aria-pressed="true"]:not(.icon) {
   font-size: 14px;
 }
 
-.menu-bar {
-  display: flex;
-  justify-content: space-between;
+.nothing .actions,
+.nothing p {
+  margin-top: 10px;
 }
 
 .rating {
@@ -475,7 +498,6 @@ button[aria-pressed="true"]:not(.icon) {
   display: flex;
   gap: 16px;
   align-items: center;
-  margin: 20px 0;
 }
 
 .menu-head h2 {
@@ -885,6 +907,13 @@ article.user {
   .cart,
   .app[data-view="cart"] > main {
     display: none;
+  }
+
+  .phone-only {
+    display: block;
+    position: fixed;
+    inset: auto 12px 72px;
+    z-index: 1;
   }
 
   .app[data-view="cart"] > .cart {

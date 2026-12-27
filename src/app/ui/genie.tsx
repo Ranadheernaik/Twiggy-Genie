@@ -12,7 +12,7 @@ import { DishCards, type AddDish } from "./dish-cards";
 import { Logo, SendIcon, SpeakerIcon, SpeakerOffIcon } from "./icons";
 import { ProfileDialog } from "./profile-dialog";
 import type { Profile } from "./profile-fields";
-import { RestaurantList, RestaurantMenu } from "./restaurants";
+import { Restaurants } from "./restaurants";
 import { speak, stopSpeaking, useCanSpeak, VoiceButton } from "./speech";
 import { ToolCard, ToolStep } from "./tool-step";
 import { useRefresh } from "./use-refresh";
@@ -53,7 +53,6 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Sha
   const address = useSearchParams();
   const view = (address.get("view") ?? FIRST_VIEW) as View;
   const restaurantId = address.get("restaurantId");
-  const [vegOnly, setVegOnly] = useState(false);
   const canSpeak = useCanSpeak();
   const [readsAloud, setReadsAloud] = useState(false);
   const { messages, sendMessage, setMessages, status, error, clearError } = useChat({
@@ -67,6 +66,7 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Sha
   const [cartError, setCartError] = useState("");
   const [text, setText] = useState("");
   const [problem, setProblem] = useState("");
+  const cartQueue = useRef(Promise.resolve());
   const end = useRef<HTMLDivElement>(null);
   const busy = status === "submitted" || status === "streaming";
 
@@ -104,24 +104,32 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Sha
     say(heard);
   }
 
-  async function updateCart(path: string, method: string, body?: unknown) {
-    try {
-      setCart(await api<SharedCart>(path, method, body));
-      setCartError("");
-    } catch (problem) {
-      setCartError(errorText(problem));
-    }
+  /** Changes run one after another, so that a slow one can't undo the change after it. */
+  function updateCart(path: string, method: string, body?: unknown) {
+    cartQueue.current = cartQueue.current.then(async () => {
+      try {
+        setCart(await api<SharedCart>(path, method, body));
+        setCartError("");
+      } catch (problem) {
+        setCartError(errorText(problem));
+        loadCart(); // shows what the cart really holds
+      }
+    });
+  }
+
+  function setQuantity(dishId: string, quantity: number) {
+    // Shown at once, so that a second tap on + counts from the new number.
+    const items = cart.items.map((item) => (item.dishId === dishId ? { ...item, quantity } : item));
+    setCart({ ...cart, items });
+    updateCart("cart", "POST", { dishId, quantity, mode: "set" });
   }
 
   const addDish: AddDish = (dish, restaurant) => {
     const isElsewhere = cart.restaurant && cart.restaurant.id !== restaurant.id;
     // Genie asks before it replaces a cart from another restaurant.
     if (isElsewhere) say(`Add ${dish.name} from ${restaurant.name}`);
-    else void updateCart("cart", "POST", { dishId: dish.id });
+    else updateCart("cart", "POST", { dishId: dish.id });
   };
-
-  const setQuantity = (dishId: string, quantity: number) =>
-    updateCart("cart", "POST", { dishId, quantity, mode: "set" });
 
   async function startAgain() {
     stopSpeaking();
@@ -176,29 +184,18 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Sha
         <ProfileDialog profile={props.profile} onSaved={loadCart} />
       </header>
 
-      {/* Kept while another screen is open, so that the search stays as it was. */}
+      {/* Kept while another tab is open, so that the search stays as it was. */}
       <main className="browse" hidden={view !== "restaurants"}>
-        <div className="restaurant-list" hidden={restaurantId !== null}>
-          <RestaurantList
-            key={JSON.stringify(props.profile)} // a new city or diet needs a new search
-            vegOnly={vegOnly}
-            onVegOnly={setVegOnly}
-            onOpen={(id) => goTo("restaurants", id)}
-            onAskGenie={() => goTo("genie")}
-          />
-        </div>
-        {restaurantId && (
-          <RestaurantMenu
-            key={restaurantId + JSON.stringify(props.profile)}
-            id={restaurantId}
-            cart={cart}
-            vegOnly={vegOnly}
-            onVegOnly={setVegOnly}
-            onQuantity={setQuantity}
-            onNewCart={(dishId) => updateCart("cart", "POST", { dishId, replaceCart: true })}
-            onBack={() => goTo("restaurants")}
-          />
-        )}
+        <Restaurants
+          key={JSON.stringify(props.profile)} // a new city or diet needs a new search
+          city={props.profile.city}
+          openId={restaurantId}
+          onOpen={(id) => goTo("restaurants", id ?? "")}
+          onAskGenie={(question) => (question && !busy ? say(question) : goTo("genie"))}
+          cart={cart}
+          onQuantity={setQuantity}
+          onNewCart={(dishId) => updateCart("cart", "POST", { dishId, replaceCart: true })}
+        />
       </main>
 
       <main className="chat" hidden={view === "restaurants"}>
@@ -261,6 +258,11 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Sha
         </form>
       </main>
 
+      {cartError && view !== "cart" && (
+        <p className="notice error phone-only" role="alert">
+          {cartError}
+        </p>
+      )}
       <CartPanel
         cart={cart}
         error={cartError}

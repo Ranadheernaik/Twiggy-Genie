@@ -7,6 +7,7 @@ import { dishes, restaurants } from "@/db/schema";
 import { CUISINES } from "@/domain";
 import { normaliseAllergens } from "@/rules/allergens";
 import { findDishProblems } from "@/rules/dish";
+import { matchesSearch } from "@/rules/words";
 import { eaterWarnings } from "./explain";
 import { toDishView, toRestaurantView } from "./menu";
 
@@ -28,12 +29,6 @@ export const searchSchema = z.object({
 export type SearchFilters = z.output<typeof searchSchema>;
 
 type Match = { row: typeof restaurants.$inferSelect; dishes: ReturnType<typeof toDishView>[] };
-
-/** Lower-case words without a plural "s", so that "biryanis" finds "Biryani". */
-const toWords = (text: string) =>
-  (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).map((word) =>
-    word.length > 3 ? word.replace(/s$/, "") : word,
-  );
 
 async function cuisinesOpenIn(db: Database, city: User["city"]) {
   const rows = await db
@@ -68,13 +63,12 @@ export async function searchRestaurants(db: Database, user: User, filters: Searc
       ),
     );
 
-  const wanted = toWords(filters.query ?? "");
   const excluded = { allergen: 0, diet: 0, closed: 0 };
   const found = new Map<string, Match>();
 
   for (const { dish, restaurant } of rows) {
-    const words = toWords(`${dish.name} ${restaurant.name} ${restaurant.cuisine}`);
-    if (!wanted.every((word) => words.includes(word))) continue;
+    const names = `${dish.name} ${restaurant.name} ${restaurant.cuisine}`;
+    if (!matchesSearch(filters.query ?? "", names)) continue;
 
     const view = toDishView(dish, restaurant, user);
     if (filters.maxEtaMinutes !== undefined && view.etaMinutes > filters.maxEtaMinutes) continue;

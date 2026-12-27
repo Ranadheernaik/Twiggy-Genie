@@ -49,6 +49,13 @@ describe("search", () => {
     expect(ratings).toEqual([...ratings].sort((a, b) => b - a));
   });
 
+  it("finds a dish while its name is still being typed", async () => {
+    for (const query of ["dos", "mas dos", "masala dosa"]) {
+      const dishes = allDishes(await search({ city: "Bengaluru" }, { query, cuisine: "South Indian" }));
+      expect(dishes.map(({ name }) => name)).toContain("Masala Dosa (Combo)");
+    }
+  });
+
   it("matches plural words", async () => {
     const dishes = allDishes(await search({ city: "Mumbai", diet: "veg" }, { query: "paneer biryanis" }));
     expect(dishes.length).toBeGreaterThan(0);
