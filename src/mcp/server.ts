@@ -6,7 +6,7 @@ import { CUISINES } from "@/domain";
 import { AppError } from "@/errors";
 import { cartChangeSchema, changeCart, viewCart } from "@/shop/cart";
 import { getMenu } from "@/shop/menu";
-import { cancelOrder, getOrder, placeOrder, previewOrder } from "@/shop/orders";
+import { cancelOrder, getOrder, latestOrderId, placeOrder, previewOrder } from "@/shop/orders";
 import { searchRestaurants, searchSchema } from "@/shop/search";
 import {
   cartOutput,
@@ -189,19 +189,19 @@ export function createMcpServer(db: Database, user: User): McpServer {
     "track_order",
     {
       title: "Track order",
-      description: "Get an order's status and the minutes left.",
-      inputSchema: z.object({ order_id: z.string() }),
+      description: "Get an order's status and the minutes left. Without an order_id, it tracks the latest order.",
+      inputSchema: z.object({ order_id: z.string().optional() }),
       outputSchema: orderOutput,
       annotations: { readOnlyHint: true },
     },
-    (input) => reply(() => getOrder(db, user, input.order_id)),
+    (input) => reply(async () => getOrder(db, user, input.order_id ?? (await latestOrderId(db, user)))),
   );
 
   server.registerTool(
     "cancel_order",
     {
       title: "Cancel order",
-      description: "Cancel an order. Works only until the restaurant starts preparing it.",
+      description: "Cancel an order. Works only until the restaurant starts preparing it. track_order gives the order_id.",
       inputSchema: z.object({ order_id: z.string() }),
       outputSchema: orderOutput,
       annotations: { destructiveHint: true },

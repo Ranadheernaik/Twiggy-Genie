@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/auth/session";
 import { getDb } from "@/db/client";
@@ -20,7 +21,7 @@ export function POST(request: Request) {
   return respondWith(async () => {
     const user = await requireUser();
     const { text } = await readBody(request, chatSchema);
-    return answerInChat({ db: getDb(), user, model: genieModel(), text });
+    return answerInChat({ db: getDb(), user, model: genieModel(), text, keepRunning: after });
   });
 }
 

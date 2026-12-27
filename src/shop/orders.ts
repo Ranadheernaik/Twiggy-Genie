@@ -196,6 +196,17 @@ export async function getOrder(db: Database, user: User, orderId: string, now = 
   };
 }
 
+export async function latestOrderId(db: Database, user: User): Promise<string> {
+  const [latest] = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(eq(orders.userId, user.id))
+    .orderBy(desc(orders.placedAt))
+    .limit(1);
+  if (!latest) throw new AppError("NOT_FOUND", "This user has no orders yet.");
+  return latest.id;
+}
+
 export async function listOrders(db: Database, user: User, now = new Date()) {
   const rows = await db
     .select({ order: orders, restaurantName: restaurants.name })
@@ -215,10 +226,10 @@ export async function listOrders(db: Database, user: User, now = new Date()) {
 
 export async function cancelOrder(db: Database, user: User, orderId: string, now = new Date()) {
   return db.transaction(async (tx) => {
-    const { status } = await getOrder(tx, user, orderId, now);
-    if (status === "CANCELLED") return getOrder(tx, user, orderId, now);
-
+    await getOrder(tx, user, orderId, now); // refuses an order that isn't theirs
     const [order] = await tx.select().from(orders).where(eq(orders.id, orderId)).for("update");
+    const status = orderStatus(order!, now);
+    if (status === "CANCELLED") return getOrder(tx, user, orderId, now);
     if (!canCancel(order!, now)) {
       throw new AppError(
         "TOO_LATE_TO_CANCEL",

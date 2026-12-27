@@ -1,5 +1,6 @@
 import {
   APICallError,
+  consumeStream,
   createUIMessageStreamResponse,
   RetryError,
   toUIMessageStream,
@@ -30,14 +31,18 @@ export async function answerInChat(options: {
   user: User;
   model: LanguageModel;
   text: string;
+  /** Keeps the server running until the answer is saved, even if the user closes the page. */
+  keepRunning?: (work: Promise<void>) => void;
 }): Promise<Response> {
-  const { db, user, model, text } = options;
+  const { db, user, model, text, keepRunning = () => {} } = options;
   const history = await loadHistory(db, user.id);
   const question = await saveMessage(db, user.id, { role: "user", parts: [{ type: "text", text }] });
   history.push(question);
 
   const result = await runGenie({ db, user, model, history });
   return createUIMessageStreamResponse({
+    // A second reader. Without it, the answer would stop and be lost when the page closes.
+    consumeSseStream: ({ stream }) => keepRunning(consumeStream({ stream })),
     stream: toUIMessageStream({
       stream: result.stream,
       onError: describeFailure,

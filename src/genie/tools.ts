@@ -1,6 +1,6 @@
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
-import { dynamicTool, jsonSchema, type JSONSchema7, type ToolSet } from "ai";
+import { dynamicTool, isToolUIPart, jsonSchema, type JSONSchema7, type ToolSet, type UIMessage } from "ai";
 import type { User } from "@/auth/tokens";
 import type { Database } from "@/db/client";
 import { createMcpServer } from "@/mcp/server";
@@ -13,6 +13,18 @@ function hideConfirmationId(output: unknown) {
   const visible = { ...(output as Record<string, unknown>) };
   delete visible.confirmation_id;
   return visible;
+}
+
+/** The same for earlier messages, whose tool results are sent to the model again. */
+export function withoutConfirmationIds(history: UIMessage[]): UIMessage[] {
+  return history.map((message) => ({
+    ...message,
+    parts: message.parts.map((part) =>
+      isToolUIPart(part) && part.state === "output-available"
+        ? { ...part, output: hideConfirmationId(part.output) }
+        : part,
+    ),
+  }));
 }
 
 /**

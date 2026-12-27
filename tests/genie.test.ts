@@ -116,14 +116,15 @@ describe("the yes check", () => {
     expect(JSON.stringify(next.model.doStreamCalls[0]!.prompt)).not.toContain("conf_");
   });
 
-  it("asks for a second yes above 2,000 rupees", async () => {
+  it("asks for a second yes above 2,000 rupees, and hides that id from the model too", async () => {
     const user = await createUser(db);
     const quantity = Math.ceil(2001 / dish.price);
     const add = { tool: "add_to_cart", input: { dish_id: dish.id, quantity } };
     await say(user, "for the office", add, { tool: "preview_order" }, "Ok?");
     await say(user, "yes", { tool: "place_order" }, "This is above ₹2,000. Are you sure?");
     expect(await ordersOf(user)).toHaveLength(0);
-    await say(user, "yes", { tool: "place_order" }, "Ordered.");
+    const { model } = await say(user, "yes", { tool: "place_order" }, "Ordered.");
+    expect(JSON.stringify(model.doStreamCalls.map(({ prompt }) => prompt))).not.toContain("conf_");
     expect(await ordersOf(user)).toHaveLength(1);
   });
 });
@@ -162,6 +163,32 @@ describe("the conversation", () => {
     expect((await loadHistory(db, user.id)).at(-1)?.role).toBe("assistant");
     await say(user, "yes", { tool: "place_order" }, "Ordered.");
     expect(await ordersOf(user)).toHaveLength(1);
+  });
+
+  it("applies a diet from an earlier message", async () => {
+    const user = await createUser(db, { diet: "nonveg" });
+    const chicken = dataset.dishes.find((item) => open.has(item.restaurantId) && item.vegType === "nonveg")!;
+    await say(user, "I am vegetarian", "Noted.");
+    const { answer } = await say(user, "add it", { tool: "add_to_cart", input: { dish_id: chicken.id } }, "Sorry.");
+    expect(toolParts(answer)[0]).toMatchObject({ errorText: expect.stringContaining("does not fit a veg diet") });
+  });
+
+  it("finishes and saves an answer when the user closes the page halfway", async () => {
+    const user = await createUser(db);
+    const model = scriptedModel({ tool: "view_cart" }, "Your cart is empty.");
+    const page = (await answerInChat({ db, user, model, text: "my cart?" })).body!.getReader();
+    await page.read();
+    await page.cancel();
+    await expect.poll(async () => (await loadHistory(db, user.id)).at(-1)?.role).toBe("assistant");
+  });
+
+  it("finds the latest order in a new conversation", async () => {
+    const user = await createUser(db);
+    await say(user, "this one", { tool: "add_to_cart", input: { dish_id: dish.id } }, { tool: "preview_order" }, "Ok?");
+    await say(user, "yes", { tool: "place_order" }, "Ordered.");
+    await clearHistory(db, user.id);
+    const { answer } = await say(user, "where is my order?", { tool: "track_order" }, "Placed.");
+    expect(toolParts(answer)[0]).toMatchObject({ output: { status: "PLACED" } });
   });
 
   it("starts again after the history is cleared, and stays private to each user", async () => {
