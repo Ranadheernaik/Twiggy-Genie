@@ -27,6 +27,8 @@ describe("isClearYes", () => {
     "haan ji, kar do",
     "haan bhai, order kar do",
     "yes, order",
+    "yes, that is fine",
+    "That's ok with me",
     "हाँ, कर दो",
   ])("accepts %j", (text) => expect(isClearYes(text)).toBe(true));
 
@@ -38,6 +40,8 @@ describe("isClearYes", () => {
     "don't place the order",
     "yes, and add a lassi",
     "yesterday",
+    "that is fine but no onion",
+    "it is not fine",
     "is it okay for a jain",
     "order mat karo",
     "haan nahi",
