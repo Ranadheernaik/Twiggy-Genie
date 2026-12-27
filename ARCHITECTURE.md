@@ -78,7 +78,7 @@ The model decides this from `genie/instructions.ts`. If the message gives someth
 - **Order status is calculated, not stored.** It follows from the time the order was placed, so no background job can get stuck. A real delivery would need real events. The page receives changes as server-sent events, and the server looks for them every 2 seconds.
 - **A yes is matched against a fixed list of phrases.** An unusual yes is not recognised, and Genie asks again. That is safer than ordering by mistake.
 - **Allergies and limits are found with patterns.** They cover common English and Hinglish wording. The model also passes on what it understands, and the profile's allergies always apply.
-- **Only free models are used.** Google allows about 15 requests a minute for the first model. `genie/model.ts` moves to the next model when one is busy or silent. Answers take longer when that happens.
+- **Only free models are used.** Google allows about 15 requests a minute for the first model. `genie/model.ts` moves to the next model when one is busy, silent or retired. Answers take longer when that happens.
 - **Our own accounts instead of a login service.** Passwords are hashed with scrypt, and only hashes of tokens are stored. There is no password reset or email check.
 - **One conversation for each user.** "New chat" deletes the old one. Past orders stay, so "the usual" still works.
 - **A dish from another city can be ordered.** Search shows only the user's city, but a client can add any dish id. The preview then warns about the distance.

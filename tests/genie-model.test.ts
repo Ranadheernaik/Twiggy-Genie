@@ -18,9 +18,9 @@ const working = () =>
 const options = { prompt: [] };
 
 describe("firstAvailable", () => {
-  it("moves on when a model is over its limit or overloaded", async () => {
+  it("moves on when a model is over its limit, overloaded or retired", async () => {
     const last = working();
-    await firstAvailable([failing(429), failing(503), last]).doStream(options);
+    await firstAvailable([failing(429), failing(503), failing(404), last]).doStream(options);
     expect(last.doStreamCalls).toHaveLength(1);
   });
 
@@ -56,10 +56,16 @@ describe("firstAvailable", () => {
     expect([calls, spare.doStreamCalls.length]).toEqual([2, 1]);
   });
 
-  it("does not hide other errors, or the last model's own", async () => {
+  it("shows the error when every model fails", async () => {
+    await expect(firstAvailable([failing(404), failing(429)]).doStream(options)).rejects.toMatchObject({
+      statusCode: 429,
+    });
+  });
+
+  it("stops when nobody waits for the answer any more", async () => {
     const spare = working();
-    await expect(firstAvailable([failing(400), spare]).doStream(options)).rejects.toThrow("failed");
+    const call = firstAvailable([failing(429), spare]).doStream({ ...options, abortSignal: AbortSignal.abort() });
+    await expect(call).rejects.toThrow("failed");
     expect(spare.doStreamCalls).toHaveLength(0);
-    await expect(firstAvailable([failing(429), failing(429)]).doStream(options)).rejects.toThrow("failed");
   });
 });
