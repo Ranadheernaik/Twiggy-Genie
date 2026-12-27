@@ -3,19 +3,17 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type DynamicToolUIPart, type UIMessage } from "ai";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { CartView } from "@/shop/cart";
+import type { Moment } from "@/genie/moment";
+import type { SharedCart } from "@/shop/group";
 import { api, errorText } from "./api";
 import { CartPanel } from "./cart-panel";
+import { DishCards, type AddDish } from "./dish-cards";
+import { Logo, SendIcon, SpeakerIcon, SpeakerOffIcon } from "./icons";
 import { ProfileDialog } from "./profile-dialog";
 import type { Profile } from "./profile-fields";
+import { speak, stopSpeaking, useCanSpeak, VoiceButton } from "./speech";
 import { ToolCard, ToolStep } from "./tool-step";
-import { VoiceButton } from "./voice-button";
-
-const IDEAS = [
-  "Something spicy under ₹300, in 30 minutes",
-  "A light lunch for one",
-  "Kuch meetha khana hai",
-];
+import { useRefresh } from "./use-refresh";
 
 // The server keeps the conversation, so only the new text is sent.
 const transport = new DefaultChatTransport<UIMessage>({
@@ -42,10 +40,15 @@ function chatErrorText({ message }: Error): string {
   }
 }
 
-export function Genie(props: { profile: Profile; history: UIMessage[]; cart: CartView }) {
+export function Genie(props: { profile: Profile; history: UIMessage[]; cart: SharedCart; moment: Moment }) {
+  const canSpeak = useCanSpeak();
+  const [readsAloud, setReadsAloud] = useState(false);
   const { messages, sendMessage, setMessages, status, error, clearError } = useChat({
     messages: props.history,
     transport,
+    onFinish: ({ message }) => {
+      if (readsAloud && textOf(message)) speak(textOf(message));
+    },
   });
   const [cart, setCart] = useState(props.cart);
   const [cartError, setCartError] = useState("");
@@ -54,8 +57,9 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Car
   const busy = status === "submitted" || status === "streaming";
 
   const loadCart = useCallback(() => {
-    api<CartView>("cart").then(setCart, (problem) => setCartError(errorText(problem)));
+    api<SharedCart>("cart").then(setCart, (problem) => setCartError(errorText(problem)));
   }, []);
+  useRefresh(loadCart, cart.shareId !== null); // friends may be adding dishes
 
   // Each finished tool call may have changed the cart.
   const lastMessage = messages.at(-1);
@@ -78,24 +82,57 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Car
     setText("");
   }
 
-  async function changeQuantity(dishId: string, quantity: number) {
+  /** Someone who speaks to Genie wants to hear the answer too. */
+  function sayAloud(heard: string) {
+    if (canSpeak) setReadsAloud(true);
+    say(heard);
+  }
+
+  async function updateCart(path: string, method: string, body?: unknown) {
     try {
-      setCart(await api<CartView>("cart", "POST", { dishId, quantity, mode: "set" }));
+      setCart(await api<SharedCart>(path, method, body));
       setCartError("");
     } catch (problem) {
       setCartError(errorText(problem));
     }
   }
 
+  const addDish: AddDish = (dish, restaurant) => {
+    const isElsewhere = cart.restaurant && cart.restaurant.id !== restaurant.id;
+    // Genie asks before it replaces a cart from another restaurant.
+    if (isElsewhere) say(`Add ${dish.name} from ${restaurant.name}`);
+    else void updateCart("cart", "POST", { dishId: dish.id });
+  };
+
   async function startAgain() {
-    setMessages(await api<UIMessage[]>("chat", "DELETE"));
-    clearError();
+    stopSpeaking();
+    try {
+      setMessages(await api<UIMessage[]>("chat", "DELETE"));
+      clearError();
+    } catch (problem) {
+      setCartError(errorText(problem));
+    }
   }
 
   return (
     <div className="app">
       <header>
+        <Logo />
         <h1>Twiggy Genie</h1>
+        {canSpeak && (
+          <button
+            className="icon"
+            aria-pressed={readsAloud}
+            aria-label="Read answers aloud"
+            title="Read answers aloud"
+            onClick={() => {
+              stopSpeaking();
+              setReadsAloud(!readsAloud);
+            }}
+          >
+            {readsAloud ? <SpeakerIcon /> : <SpeakerOffIcon />}
+          </button>
+        )}
         <button onClick={startAgain} disabled={busy || messages.length === 0}>
           New chat
         </button>
@@ -103,15 +140,26 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Car
       </header>
 
       <main className="chat">
-        <div className="messages">
+        <div className="messages" role="log">
           {messages.length === 0 && (
             <div className="ideas">
-              <h2>What are you craving?</h2>
-              {IDEAS.map((idea) => (
-                <button key={idea} onClick={() => say(idea)}>
-                  {idea}
-                </button>
-              ))}
+              <p className="place">{props.moment.place}</p>
+              <h2>{props.moment.greeting}. What are you craving?</h2>
+              <ul>
+                {props.moment.ideas.map(({ label, text: idea }) => (
+                  <li key={idea}>
+                    <button onClick={() => say(idea)}>
+                      <small>{label}</small>
+                      {idea}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {props.moment.hasWeather && (
+                <a className="muted" href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+                  Weather by Open-Meteo
+                </a>
+              )}
             </div>
           )}
           {messages.map((message) => (
@@ -119,6 +167,7 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Car
               key={message.id}
               message={message}
               onAnswer={!busy && message === lastMessage ? say : undefined}
+              onAdd={!busy && message === lastMessage ? addDish : undefined}
             />
           ))}
           {status === "submitted" && <p className="muted">Genie is thinking…</p>}
@@ -143,23 +192,42 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Car
             value={text}
             onChange={(event) => setText(event.target.value)}
           />
-          <VoiceButton onHeard={setText} />
-          <button className="primary" disabled={busy || !text.trim()}>
-            Send
+          <VoiceButton onHeard={sayAloud} disabled={busy} />
+          <button className="primary icon" disabled={busy || !text.trim()} aria-label="Send" title="Send">
+            <SendIcon />
           </button>
         </form>
       </main>
 
-      <CartPanel cart={cart} error={cartError} onQuantity={changeQuantity} />
+      <CartPanel
+        cart={cart}
+        error={cartError}
+        busy={busy}
+        onQuantity={(dishId, quantity) => updateCart("cart", "POST", { dishId, quantity, mode: "set" })}
+        onShare={(on) => updateCart("cart/share", on ? "POST" : "DELETE")}
+        onCheckOut={() => say("Show me the preview of my cart")}
+      />
     </div>
   );
 }
 
-function Message({ message, onAnswer }: { message: UIMessage; onAnswer?: (text: string) => void }) {
+const ORDER_TOOLS = new Set(["preview_order", "place_order", "track_order"]);
+
+function Message({
+  message,
+  onAnswer,
+  onAdd,
+}: {
+  message: UIMessage;
+  onAnswer?: (text: string) => void;
+  onAdd?: AddDish;
+}) {
   const steps = toolParts(message);
   const text = textOf(message);
   // An older preview in the same answer was replaced by the last one.
-  const card = steps.findLast(({ toolName }) => toolName === "preview_order" || toolName === "place_order");
+  const card = steps.findLast(({ toolName }) => ORDER_TOOLS.has(toolName));
+  // Once there is an order to look at, the dishes that were found no longer matter.
+  const search = card ? undefined : steps.findLast(({ toolName }) => toolName === "search_restaurants");
   return (
     <article className={message.role}>
       {steps.length > 0 && (
@@ -170,6 +238,7 @@ function Message({ message, onAnswer }: { message: UIMessage; onAnswer?: (text: 
         </ol>
       )}
       {text && <p className="bubble">{text}</p>}
+      {search && <DishCards part={search} onAdd={onAdd} />}
       {card && <ToolCard part={card} onAnswer={onAnswer} />}
     </article>
   );

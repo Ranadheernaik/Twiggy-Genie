@@ -1,6 +1,6 @@
 import type { DynamicToolUIPart } from "ai";
 import type { z } from "zod";
-import type { placeOutput, previewOutput, searchOutput } from "@/mcp/outputs";
+import type { orderOutput, placeOutput, previewOutput, searchOutput } from "@/mcp/outputs";
 import { rupees } from "./api";
 import { OrderCard } from "./order-card";
 
@@ -84,10 +84,8 @@ export function ToolCard({
   if (part.toolName === "preview_order") {
     const preview = part.output as Preview;
     return (
-      <section className="receipt">
-        <h3>
-          {preview.restaurant.name} <span className="price">{rupees(preview.total)}</span>
-        </h3>
+      <section className="receipt ticket">
+        <h3>{preview.restaurant.name}</h3>
         <ul>
           {preview.items.map((item) => (
             <li key={item.dish_id}>
@@ -96,6 +94,9 @@ export function ToolCard({
             </li>
           ))}
         </ul>
+        <p className="total">
+          Total <strong className="price">{rupees(preview.total)}</strong>
+        </p>
         <p className="muted">
           To {preview.address}, about {preview.eta_minutes} min
         </p>
@@ -107,6 +108,10 @@ export function ToolCard({
         {onAnswer && <Answers onAnswer={onAnswer} yes="Yes, place the order" />}
       </section>
     );
+  }
+
+  if (part.toolName === "track_order") {
+    return <OrderCard orderId={(part.output as z.infer<typeof orderOutput>).order_id} />;
   }
 
   if (part.toolName === "place_order") {

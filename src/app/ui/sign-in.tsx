@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { api, errorText } from "./api";
+import { Logo } from "./icons";
 import { ProfileFields, readProfileFields } from "./profile-fields";
 
 export function SignIn() {
@@ -11,15 +12,11 @@ export function SignIn() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const account = { email: form.get("email"), password: form.get("password") };
+  async function enter(path: string, body?: unknown) {
     setBusy(true);
     setError("");
     try {
-      if (isNew) await api("auth/signup", "POST", { ...account, ...readProfileFields(form) });
-      else await api("auth/login", "POST", account);
+      await api(`auth/${path}`, "POST", body);
       router.refresh(); // the server now finds the session and shows the chat
     } catch (problem) {
       setError(errorText(problem));
@@ -27,14 +24,27 @@ export function SignIn() {
     }
   }
 
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const account = { email: form.get("email"), password: form.get("password") };
+    void (isNew ? enter("signup", { ...account, ...readProfileFields(form) }) : enter("login", account));
+  }
+
   return (
     <main className="welcome">
       <section>
+        <p className="brand">
+          <Logo /> Twiggy Genie
+        </p>
         <h1>Say what you’re craving.</h1>
         <p>
           Genie finds it nearby, keeps to your diet and allergies, and shows you the total. Nothing is
           ordered until you say yes.
         </p>
+        <button className="primary" onClick={() => enter("guest")} disabled={busy}>
+          Try it as a guest
+        </button>
       </section>
       <form className="card" onSubmit={submit}>
         <h2>{isNew ? "Create your account" : "Welcome back"}</h2>

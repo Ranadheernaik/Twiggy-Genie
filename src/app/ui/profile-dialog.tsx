@@ -9,6 +9,13 @@ export function ProfileDialog({ profile, onSaved }: { profile: Profile; onSaved:
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState("");
+  const [timesOpened, setTimesOpened] = useState(0);
+
+  function open() {
+    setTimesOpened(timesOpened + 1); // new fields, without edits that were never saved
+    setError("");
+    dialog.current?.showModal();
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -24,17 +31,21 @@ export function ProfileDialog({ profile, onSaved }: { profile: Profile; onSaved:
   }
 
   async function logOut() {
-    await api("auth/logout", "POST");
-    router.refresh();
+    try {
+      await api("auth/logout", "POST");
+      router.refresh();
+    } catch (problem) {
+      setError(errorText(problem));
+    }
   }
 
   return (
     <>
-      <button onClick={() => dialog.current?.showModal()}>Profile</button>
+      <button onClick={open}>Profile</button>
       <dialog ref={dialog} aria-label="Your profile">
         <form onSubmit={save}>
           <h2>Your profile</h2>
-          <ProfileFields profile={profile} />
+          <ProfileFields key={timesOpened} profile={profile} />
           {error && (
             <p className="error" role="alert">
               {error}
