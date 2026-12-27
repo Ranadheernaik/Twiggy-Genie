@@ -10,6 +10,7 @@ import type { User } from "@/auth/tokens";
 import type { Database } from "@/db/client";
 import { runGenie } from "./agent";
 import { deleteMessage, loadHistory, saveMessage } from "./history";
+import type { Weather } from "./moment";
 import { ToolRefusal } from "./tools";
 
 export type AnswerUsage = { inputTokens: number; outputTokens: number };
@@ -31,15 +32,16 @@ export async function answerInChat(options: {
   user: User;
   model: LanguageModel;
   text: string;
+  weather?: Weather | null;
   /** Keeps the server running until the answer is saved, even if the user closes the page. */
   keepRunning?: (work: Promise<void>) => void;
 }): Promise<Response> {
-  const { db, user, model, text, keepRunning = () => {} } = options;
+  const { db, user, model, text, weather = null, keepRunning = () => {} } = options;
   const history = await loadHistory(db, user.id);
   const question = await saveMessage(db, user.id, { role: "user", parts: [{ type: "text", text }] });
   history.push(question);
 
-  const result = await runGenie({ db, user, model, history });
+  const result = await runGenie({ db, user, model, history, weather });
   return createUIMessageStreamResponse({
     // A second reader. Without it, the answer would stop and be lost when the page closes.
     consumeSseStream: ({ stream }) => keepRunning(consumeStream({ stream })),

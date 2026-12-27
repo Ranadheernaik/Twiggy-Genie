@@ -31,12 +31,12 @@ export async function lockCart(tx: Database, userId: string) {
   return cart!;
 }
 
-/** Empties the cart. The new version cancels every preview of the old contents. */
+/** Empties the cart and ends its group link. The new version cancels every preview of the old contents. */
 export async function emptyCart(tx: Database, cartId: string) {
   await tx.delete(cartItems).where(eq(cartItems.cartId, cartId));
   await tx
     .update(carts)
-    .set({ restaurantId: null, version: sql`${carts.version} + 1` })
+    .set({ restaurantId: null, shareId: null, sharedUntil: null, version: sql`${carts.version} + 1` })
     .where(eq(carts.id, cartId));
 }
 

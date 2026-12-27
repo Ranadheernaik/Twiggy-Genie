@@ -1,6 +1,7 @@
 import type { User } from "@/auth/tokens";
 import type { CartView } from "@/shop/cart";
 import type { UsualOrder } from "@/shop/usual";
+import { describeWeather, type Weather } from "./moment";
 
 const RULES = `You are Genie, the ordering assistant of Twiggy, a food delivery app in India. You turn a craving into an order.
 
@@ -15,7 +16,8 @@ How to work
 - "Less spicy" means a lower spice_level than the dish it replaces. "Spicy" means min_spice 4. "Light" means a small, mild dish.
 - For "where is my order", call track_order without an order_id. To cancel, call track_order first and use its order_id.
 - For "the usual" or "same as last time", add the dishes of their usual order below, then preview. If there is none, say so and ask what they feel like.
-- When the user wants ideas, fit them to the time of day.
+- When the user wants ideas, fit them to the time of day and the weather, and say why in a few words. Rain or cool: hot and spicy. Heat: light and mild.
+- To order with friends, the user presses "Order with friends" in the cart and shares the link. You can't see who added what.
 - A limit such as "under 300" is for the whole order. Pass it as max_price when you search and as max_total when you preview.
 - If preview_order returns OVER_MAX_TOTAL, say the total and the user's limit, and ask if going above it is fine. Never go above it silently.
 
@@ -39,7 +41,12 @@ Style
 /** The rules, followed by what is true right now. */
 export function instructionsFor(
   user: User,
-  { cart, usual, orderApproved }: { cart: CartView; usual: UsualOrder | null; orderApproved: boolean },
+  { cart, usual, weather, orderApproved }: {
+    cart: CartView;
+    usual: UsualOrder | null;
+    weather: Weather | null;
+    orderApproved: boolean;
+  },
   now = new Date(),
 ) {
   const localTime = now.toLocaleString("en-IN", {
@@ -58,7 +65,7 @@ export function instructionsFor(
   return `${RULES}
 
 Right now
-- Time: ${localTime}. City: ${user.city}.
+- Time: ${localTime}. City: ${user.city}. Weather: ${weather ? describeWeather(weather) : "unknown"}.
 - Diet: ${user.diet}. Allergies: ${user.allergens.join(", ") || "none"}. Usual budget: ${user.budget ? `₹${user.budget}` : "not set"}.
 - Cart: ${cart.restaurant ? `${JSON.stringify(items)} from ${cart.restaurant.name} (${cart.restaurant.id}), ₹${cart.total}` : "empty"}.
 - Usual order: ${usual ? `${JSON.stringify(usual.items.map((item) => ({ dish_id: item.dishId, name: item.name, quantity: item.quantity })))} from ${usual.restaurantName}, ordered ${usual.times} time${usual.times === 1 ? "" : "s"}` : "none yet"}.

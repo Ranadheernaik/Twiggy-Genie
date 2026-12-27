@@ -5,6 +5,7 @@ import { getDb } from "@/db/client";
 import { answerInChat } from "@/genie/chat";
 import { clearHistory, loadHistory } from "@/genie/history";
 import { genieModel } from "@/genie/model";
+import { currentWeather } from "@/genie/moment";
 import { readBody, respond, respondWith } from "../respond";
 
 /** Seconds that one answer may take, tool calls included. */
@@ -21,7 +22,8 @@ export function POST(request: Request) {
   return respondWith(async () => {
     const user = await requireUser();
     const { text } = await readBody(request, chatSchema);
-    return answerInChat({ db: getDb(), user, model: genieModel(), text, keepRunning: after });
+    const weather = await currentWeather(user.city);
+    return answerInChat({ db: getDb(), user, model: genieModel(), text, weather, keepRunning: after });
   });
 }
 

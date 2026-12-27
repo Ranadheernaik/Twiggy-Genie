@@ -107,6 +107,9 @@ export const carts = pgTable("carts", {
     .references(() => users.id, { onDelete: "cascade" }),
   restaurantId: text("restaurant_id").references(() => restaurants.id),
   version: integer("version").notNull().default(0),
+  // The secret part of a group order link. Anyone who has it can add dishes until it ends.
+  shareId: text("share_id").unique(),
+  sharedUntil: timestamp("shared_until", { withTimezone: true }),
 });
 
 export const cartItems = pgTable(
@@ -119,6 +122,8 @@ export const cartItems = pgTable(
       .notNull()
       .references(() => dishes.id),
     quantity: integer("quantity").notNull(),
+    // Names that friends typed in a group order. Untrusted: never send them to a model.
+    addedBy: text("added_by").array().notNull().default(sql`'{}'::text[]`),
   },
   (table) => [
     primaryKey({ columns: [table.cartId, table.dishId] }),
