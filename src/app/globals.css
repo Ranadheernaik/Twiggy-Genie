@@ -274,7 +274,7 @@ dialog::backdrop {
 }
 
 .app > header h1 {
-  margin-right: auto;
+  margin-right: 16px;
   font-size: 22px;
 }
 
@@ -334,6 +334,162 @@ dialog::backdrop {
 .ideas .muted {
   display: inline-block;
   margin-top: 16px;
+}
+
+/* The restaurants */
+
+[hidden] {
+  display: none !important;
+}
+
+.app nav {
+  display: flex;
+  gap: 4px;
+  margin-right: auto;
+}
+
+.app nav button {
+  border-color: transparent;
+  background: none;
+  font-weight: 600;
+}
+
+.app nav [aria-current] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.app nav .cart-tab {
+  display: none; /* a wide screen always shows the cart */
+}
+
+.browse {
+  padding: 24px max(20px, calc((100% - 960px) / 2));
+  overflow-y: auto;
+}
+
+.restaurant-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.filters,
+.cuisines {
+  display: flex;
+  gap: 12px;
+}
+
+.browse .muted .link {
+  padding: 0;
+}
+
+.filters input {
+  border-radius: 999px;
+  padding: 12px 18px;
+}
+
+.filters button {
+  flex: none;
+}
+
+button[aria-pressed="true"]:not(.icon) {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+
+.cuisines {
+  overflow-x: auto;
+}
+
+.cuisines button {
+  display: grid;
+  justify-items: center;
+  min-width: 96px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.cuisines span {
+  font-size: 30px;
+}
+
+.restaurants {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 16px;
+}
+
+.restaurants button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  align-items: center;
+  align-content: start;
+  width: 100%;
+  height: 100%;
+  padding: 0 14px 14px;
+  overflow: hidden;
+  border-radius: var(--radius);
+  text-align: left;
+}
+
+.restaurants strong {
+  font: 700 17px var(--font-display), system-ui, sans-serif;
+}
+
+.picture {
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  font-size: 54px;
+}
+
+.restaurants .picture {
+  grid-column: 1 / -1;
+  height: 112px;
+  margin: 0 -14px 10px;
+}
+
+.restaurants .best {
+  grid-column: 1 / -1;
+}
+
+.rating {
+  padding: 1px 8px;
+  border-radius: 8px;
+  background: var(--good);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.menu-head {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin: 20px 0;
+}
+
+.menu-head h2 {
+  margin-bottom: 6px;
+  font-size: 30px;
+}
+
+.menu-head .picture {
+  width: 108px;
+  height: 108px;
+  border-radius: var(--radius);
+}
+
+.unavailable :is(h3, .facts, .price) {
+  opacity: 0.55;
+}
+
+.answers {
+  display: flex;
+  gap: 6px;
 }
 
 /* The dishes that a search found: a row that scrolls sideways */
@@ -693,25 +849,41 @@ article.user {
     width: 26px;
   }
 
+  /* On a phone, one screen shows at a time, and the tabs sit at the bottom. */
   .app {
-    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    padding-bottom: 60px;
   }
 
-  /* On a phone the cart sits above the chat, and only when it holds something. */
-  .cart {
-    grid-row: 2;
-    max-height: 32dvh;
-    padding: 12px 20px;
-    border: 0;
-    border-bottom: 1px solid var(--line);
+  .app nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 1;
+    margin: 0;
+    padding: 8px 12px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
   }
 
-  .cart:not(:has(li)) {
+  .app nav button,
+  .app nav .cart-tab {
+    display: block;
+    flex: 1;
+    padding: 9px 4px;
+  }
+
+  .app > header h1 {
+    margin-right: auto;
+  }
+
+  .cart,
+  .app[data-view="cart"] > main {
     display: none;
   }
 
-  .chat {
-    grid-row: 3; /* also when the cart above it is hidden */
+  .app[data-view="cart"] > .cart {
+    display: block;
+    border: 0;
   }
 
   .cart li {

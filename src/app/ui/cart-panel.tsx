@@ -27,7 +27,7 @@ export function CartPanel({
           {cart.restaurant.name}, about {cart.etaMinutes} min
         </p>
       ) : (
-        <p className="muted">Empty. Dishes appear here as Genie adds them.</p>
+        <p className="muted">Empty. Add a dish from a menu, or ask Genie.</p>
       )}
       <ul>
         {cart.items.map((item) => (
@@ -37,21 +37,11 @@ export function CartPanel({
               <AddedBy names={cart.addedBy[item.dishId]} />
             </span>
             <span className="price">{rupees(item.lineTotal)}</span>
-            <span className="stepper">
-              <button
-                aria-label={`One less ${item.name}`}
-                onClick={() => onQuantity(item.dishId, item.quantity - 1)}
-              >
-                −
-              </button>
-              {item.quantity}
-              <button
-                aria-label={`One more ${item.name}`}
-                onClick={() => onQuantity(item.dishId, item.quantity + 1)}
-              >
-                +
-              </button>
-            </span>
+            <Stepper
+              name={item.name}
+              quantity={item.quantity}
+              onChange={(quantity) => onQuantity(item.dishId, quantity)}
+            />
             {item.problems.map((problem) => (
               <p className="error" key={problem}>
                 {problem}
@@ -75,8 +65,30 @@ export function CartPanel({
           Review order
         </button>
       )}
-      {(cart.items.length > 0 || cart.shareId) && <GroupLink shareId={cart.shareId} onShare={onShare} />}
+      <GroupLink shareId={cart.shareId} hasDishes={cart.items.length > 0} onShare={onShare} />
     </aside>
+  );
+}
+
+export function Stepper({
+  name,
+  quantity,
+  onChange,
+}: {
+  name: string;
+  quantity: number;
+  onChange: (quantity: number) => void;
+}) {
+  return (
+    <span className="stepper">
+      <button aria-label={`One less ${name}`} onClick={() => onChange(quantity - 1)}>
+        −
+      </button>
+      {quantity}
+      <button aria-label={`One more ${name}`} onClick={() => onChange(quantity + 1)}>
+        +
+      </button>
+    </span>
   );
 }
 

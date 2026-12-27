@@ -4,14 +4,25 @@ import { useState } from "react";
 import { FriendsIcon } from "./icons";
 
 /** Starts a group order, then shows the link to send to friends. */
-export function GroupLink({ shareId, onShare }: { shareId: string | null; onShare: (on: boolean) => void }) {
+export function GroupLink({
+  shareId,
+  hasDishes,
+  onShare,
+}: {
+  shareId: string | null;
+  hasDishes: boolean;
+  onShare: (on: boolean) => void;
+}) {
   const [copied, setCopied] = useState(false);
 
   if (!shareId) {
     return (
-      <button className="with-icon" onClick={() => onShare(true)}>
-        <FriendsIcon /> Order with friends
-      </button>
+      <>
+        <button className="with-icon" onClick={() => onShare(true)} disabled={!hasDishes}>
+          <FriendsIcon /> Order with friends
+        </button>
+        {!hasDishes && <p className="muted">Add a dish first. Then you get a link to share.</p>}
+      </>
     );
   }
 

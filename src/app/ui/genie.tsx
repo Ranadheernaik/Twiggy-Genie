@@ -2,15 +2,17 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type DynamicToolUIPart, type UIMessage } from "ai";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { Moment } from "@/genie/moment";
 import type { SharedCart } from "@/shop/group";
-import { api, errorText } from "./api";
+import { api, errorText, rupees } from "./api";
 import { CartPanel } from "./cart-panel";
 import { DishCards, type AddDish } from "./dish-cards";
 import { Logo, SendIcon, SpeakerIcon, SpeakerOffIcon } from "./icons";
 import { ProfileDialog } from "./profile-dialog";
 import type { Profile } from "./profile-fields";
+import { RestaurantList, RestaurantMenu } from "./restaurants";
 import { speak, stopSpeaking, useCanSpeak, VoiceButton } from "./speech";
 import { ToolCard, ToolStep } from "./tool-step";
 import { useRefresh } from "./use-refresh";
@@ -40,7 +42,17 @@ function chatErrorText({ message }: Error): string {
   }
 }
 
+type View = "restaurants" | "genie" | "cart";
+const FIRST_VIEW: View = "genie";
+
+/** Changes the address without loading the page again, so that the browser's Back button works. */
+const goTo = (view: View, restaurantId = "") =>
+  window.history.pushState(null, "", `?${new URLSearchParams({ view, ...(restaurantId && { restaurantId }) })}`);
+
 export function Genie(props: { profile: Profile; history: UIMessage[]; cart: SharedCart; moment: Moment }) {
+  const address = useSearchParams();
+  const view = (address.get("view") ?? FIRST_VIEW) as View;
+  const restaurantId = address.get("restaurantId");
   const canSpeak = useCanSpeak();
   const [readsAloud, setReadsAloud] = useState(false);
   const { messages, sendMessage, setMessages, status, error, clearError } = useChat({
@@ -74,10 +86,11 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Sha
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
-  }, [messages, status]); // the answer buttons appear when the status changes
+  }, [messages, status, view]); // the answer buttons appear when the status changes
 
   function say(message: string) {
     if (busy || !message.trim()) return;
+    if (view !== "genie") goTo("genie");
     clearError();
     setProblem("");
     void sendMessage({ text: message.trim() });
@@ -106,6 +119,9 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Sha
     else void updateCart("cart", "POST", { dishId: dish.id });
   };
 
+  const setQuantity = (dishId: string, quantity: number) =>
+    updateCart("cart", "POST", { dishId, quantity, mode: "set" });
+
   async function startAgain() {
     stopSpeaking();
     try {
@@ -118,11 +134,26 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Sha
   }
 
   return (
-    <div className="app">
+    <div className="app" data-view={view}>
       <header>
         <Logo />
         <h1>Twiggy Genie</h1>
-        {canSpeak && (
+        <nav aria-label="Main">
+          <button aria-current={view === "restaurants" ? "page" : undefined} onClick={() => goTo("restaurants")}>
+            Restaurants
+          </button>
+          <button aria-current={view === "genie" ? "page" : undefined} onClick={() => goTo("genie")}>
+            Genie
+          </button>
+          <button
+            className="cart-tab"
+            aria-current={view === "cart" ? "page" : undefined}
+            onClick={() => goTo("cart")}
+          >
+            Cart{cart.items.length > 0 && ` · ${rupees(cart.total)}`}
+          </button>
+        </nav>
+        {view === "genie" && canSpeak && (
           <button
             className="icon"
             aria-pressed={readsAloud}
@@ -136,13 +167,36 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Sha
             {readsAloud ? <SpeakerIcon /> : <SpeakerOffIcon />}
           </button>
         )}
-        <button onClick={startAgain} disabled={busy || messages.length === 0}>
-          New chat
-        </button>
+        {view === "genie" && (
+          <button onClick={startAgain} disabled={busy || messages.length === 0}>
+            New chat
+          </button>
+        )}
         <ProfileDialog profile={props.profile} onSaved={loadCart} />
       </header>
 
-      <main className="chat">
+      {/* Kept while another screen is open, so that the search stays as it was. */}
+      <main className="browse" hidden={view !== "restaurants"}>
+        <div className="restaurant-list" hidden={restaurantId !== null}>
+          <RestaurantList
+            key={JSON.stringify(props.profile)} // a new city or diet needs a new search
+            onOpen={(id) => goTo("restaurants", id)}
+            onAskGenie={() => goTo("genie")}
+          />
+        </div>
+        {restaurantId && (
+          <RestaurantMenu
+            key={restaurantId + JSON.stringify(props.profile)}
+            id={restaurantId}
+            cart={cart}
+            onQuantity={setQuantity}
+            onNewCart={(dishId) => updateCart("cart", "POST", { dishId, replaceCart: true })}
+            onBack={() => goTo("restaurants")}
+          />
+        )}
+      </main>
+
+      <main className="chat" hidden={view === "restaurants"}>
         <div className="messages" role="log">
           {messages.length === 0 && (
             <div className="ideas">
@@ -206,7 +260,7 @@ export function Genie(props: { profile: Profile; history: UIMessage[]; cart: Sha
         cart={cart}
         error={cartError}
         busy={busy}
-        onQuantity={(dishId, quantity) => updateCart("cart", "POST", { dishId, quantity, mode: "set" })}
+        onQuantity={setQuantity}
         onShare={(on) => updateCart("cart/share", on ? "POST" : "DELETE")}
         onCheckOut={() => say("Show me the preview of my cart")}
       />

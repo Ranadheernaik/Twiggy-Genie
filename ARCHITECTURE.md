@@ -93,6 +93,8 @@ The model decides this from `genie/instructions.ts`. If the message gives someth
 - **Only free models are used.** Google allows about 15 requests a minute for the first model. `genie/model.ts` moves to the next model when one is busy, silent or retired. Answers take longer when that happens.
 - **Our own accounts instead of a login service.** Passwords are hashed with scrypt, and only hashes of tokens are stored. There is no password reset or email check.
 - **The weather only shapes suggestions.** It is kept for 30 minutes. If the service is slow or down, Genie works without it.
+- **Orders from the Restaurants tab also go through Genie.** The tab only fills the cart. That keeps one path to an order on the web page, but it means that nobody can order there while all the free models are busy.
+- **The open tab and restaurant are in the page address.** So the browser's Back button and a reload work, without a new request for the page.
 - **Group pages ask for news every 5 seconds.** That is simpler than a live connection, and it stops when the page is hidden or the group order ends.
 - **Guest accounts are never cleaned up.** Each guest is a small row in the database. A real shop would delete old ones.
 - **One conversation for each user.** "New chat" deletes the old one. Past orders stay, so "the usual" still works.
